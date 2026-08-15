@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Plan">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Plan</title>
+<style>
+  :root{
+    --bg:#000000;
+    --surface:#1C1C1E;
+    --surface2:#242426;
+    --line:#38383A;
+    --ink:#FFFFFF;
+    --ink-soft:#A9A9AE;
+    --ink-faint:#636366;
+    --red:#FF453A;
+    --meal:#32D74B;
+    --training:#0A84FF;
+    --steps:#FF9F0A;
+    --note:#FF375F;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0; overflow-x:hidden;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    width:100%;
+  }
+  .app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    background:var(--bg);
+    padding-bottom:calc(74px + var(--safe-bottom));
+    overflow-x:hidden;
+  }
+  :focus-visible{outline:2px solid var(--training); outline-offset:2px;}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+    padding:16px 16px 14px;
+  }
+  .topbar-actions{display:flex; gap:8px; flex:0 0 auto; padding-top:2px;}
+  .iconbtn{
+    background:var(--surface);
+    border:none; border-radius:50%;
+    width:34px; height:34px;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--training); cursor:pointer;
+  }
+
+  .weekday-row{
+    display:grid; grid-template-columns:repeat(7,1fr);
+    padding:6px 10px 2px;
+    border-bottom:1px solid var(--line);
+  }
+  .weekday-row span{
+    text-align:center; font-size:11px; color:var(--ink-faint);
+    text-transform:uppercase; font-weight:600;
+  }
+
+  .grid{
+    display:grid; grid-template-columns:repeat(7,1fr);
+    padding:4px 6px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  .cell{
+    padding:6px 0 8px;
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+    cursor:pointer;
+  }
+  .cell .num{
+    width:32px; height:32px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:17px; font-weight:500; color:var(--ink);
+  }
+  .cell.pad .num{color:var(--ink-faint); font-weight:400;}
+  .cell.today .num{background:var(--red); color:#fff; font-weight:700;}
+  .cell.selected:not(.today) .num{background:var(--surface2);}
+  .cell .dots{
+    display:flex; gap:3px; height:6px; align-items:center; justify-content:center;
+  }
+  .cell .dots .dot{
+    width:6px; height:6px; border-radius:1.5px;
+    background:rgba(255,255,255,.14);
+  }
+
+  /* ---------- Agenda ---------- */
+  .agenda-head{
+    flex:1; min-width:0;
+  }
+  .agenda-head .d{
+    font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--ink-faint);
+  }
+  .agenda-head .t{
+    font-size:19px; font-weight:700; margin-top:3px; line-height:1.15;
+  }
+  .agenda-head .s{
+    font-size:12.5px; color:var(--ink-soft); margin-top:2px;
+  }
+  .agenda-head .s b{color:var(--training); font-weight:600;}
+
+  .summary-card{
+    background:var(--surface);
+    border-radius:14px;
+    margin:2px 14px 14px;
+    padding:14px 12px 12px;
+    display:flex; gap:8px;
+  }
+  .sum-item{flex:1; min-width:0;}
+  .sum-label{
+    font-size:10px; color:var(--ink-soft); margin-bottom:6px;
+    font-family:var(--mono); letter-spacing:.02em; text-transform:uppercase;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .sum-value{font-size:15px; font-weight:700; color:var(--ink); margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .sum-value span{font-size:10px; font-weight:400; color:var(--ink-faint); margin-left:2px;}
+  .sum-bar{height:4px; border-radius:2px; background:rgba(255,255,255,.08); overflow:hidden;}
+  .sum-fill{height:100%; border-radius:2px; transition:width .15s ease;}
+
+  .agenda{padding:6px 14px 20px;}
+  .agenda-row{
+    display:flex; align-items:stretch; gap:10px;
+    background:var(--surface);
+    border-radius:12px;
+    margin-bottom:8px;
+    padding:11px 12px;
+    cursor:pointer;
+    transition:background .12s ease;
+  }
+  .agenda-row:active{background:var(--surface2);}
+  .agenda-row .bar{
+    width:3.5px; border-radius:2px; flex:0 0 auto;
+  }
+  .row-body{flex:1; min-width:0;}
+  .row-title{
+    font-size:14.5px; font-weight:600; color:var(--ink);
+    margin-bottom:2px;
+  }
+  .row-sub{
+    font-size:12.5px; color:var(--ink-soft); line-height:1.4;
+  }
+  .agenda-row.done .row-title{color:var(--ink-faint); text-decoration:line-through;}
+  .agenda-row.done .row-sub{color:var(--ink-faint);}
+  .row-check{
+    flex:0 0 auto; width:22px; height:22px; border-radius:50%;
+    border:1.6px solid var(--ink-faint);
+    display:flex; align-items:center; justify-content:center;
+    align-self:center;
+  }
+  .row-check svg{width:12px;height:12px; opacity:0; transform:scale(.6); transition:opacity .12s, transform .12s;}
+  .row-check.on{background:var(--meal); border-color:var(--meal);}
+  .row-check.on svg{opacity:1; transform:scale(1);}
+  .row-note{
+    align-self:center; font-family:var(--mono); font-size:11px; color:var(--note);
+    border:1px solid var(--note); border-radius:50%; width:20px; height:20px;
+    display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+  }
+  .agenda-row.cat-note{cursor:default;}
+  .agenda-row.cat-note:active{background:var(--surface);}
+  .agenda-row.cat-note .row-sub{font-style:italic;}
+  .agenda-row.steps-row{cursor:default;}
+  .agenda-row.steps-row:active{background:var(--surface);}
+  .agenda-row.meal-row{cursor:default;}
+  .agenda-row.meal-row:active{background:var(--surface);}
+  .steps-input{
+    flex:0 0 auto; width:64px; text-align:right;
+    background:var(--surface2); border:1px solid var(--line); border-radius:8px;
+    color:var(--ink); padding:8px 8px; font-size:16px; font-family:var(--mono);
+    align-self:center;
+  }
+
+  /* ---------- Grouped training card ---------- */
+  .group-card{
+    background:var(--surface);
+    border-radius:12px;
+    margin-bottom:8px;
+    overflow:hidden;
+  }
+  .group-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:11px 12px 9px;
+  }
+  .group-head .glabel{
+    font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--training); font-weight:600;
+  }
+  .group-edit{
+    background:var(--surface2); border:none; border-radius:14px;
+    width:28px; height:28px; display:flex; align-items:center; justify-content:center;
+    color:var(--ink-soft); cursor:pointer;
+  }
+  .group-row{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px; border-top:1px solid var(--line);
+    cursor:pointer;
+  }
+  .group-row:active{background:var(--surface2);}
+  .group-row .row-body{flex:1; min-width:0;}
+  .group-row.done .row-title{color:var(--ink-faint); text-decoration:line-through;}
+  .group-row.done .row-sub{color:var(--ink-faint);}
+  .row-kcal{
+    flex:0 0 auto; font-family:var(--mono); font-size:12.5px; color:var(--ink-soft);
+  }
+  .empty-meal .row-title{color:var(--ink-faint); font-weight:400; font-style:italic;}
+  .meal-suggestion{
+    padding:0 12px 10px; font-size:12px; color:var(--ink-faint); line-height:1.45;
+  }
+
+  .empty-note{
+    padding:30px 20px; text-align:center; color:var(--ink-faint); font-size:13.5px; line-height:1.6;
+  }
+
+  .tabulate-btn{
+    width:100%; padding:15px; margin-top:6px; border-radius:14px; border:none;
+    background:var(--training); color:#fff; font-size:15px; font-weight:700; cursor:pointer;
+  }
+  .tabulate-btn:active{opacity:.85;}
+  .tabulate-card{
+    background:var(--surface); border-radius:14px; padding:16px; margin-top:6px;
+  }
+  .tabulate-headline{
+    font-size:19px; font-weight:700; color:var(--ink); line-height:1.3; margin-bottom:12px;
+  }
+  .tabulate-stats{font-size:13px; color:var(--ink-soft); line-height:1.6;}
+  .tabulate-line{margin-bottom:5px;}
+  .tabulate-rating{
+    margin-top:12px; padding-top:12px; border-top:1px solid var(--line);
+    font-size:14px; font-weight:600; line-height:1.4;
+  }
+  .tabulate-rating.good{color:var(--meal);}
+  .tabulate-rating.mixed{color:var(--steps);}
+  .tabulate-rating.poor{color:var(--steps);}
+  .tabulate-goal{
+    margin-top:10px; padding-top:10px; border-top:1px solid var(--line);
+    font-size:13px; color:var(--ink-soft); line-height:1.5;
+  }
+  .tabulate-closegap{
+    margin-top:10px; padding:12px; background:var(--surface2); border-radius:12px;
+  }
+  .tabulate-closegap .t{
+    font-size:13px; font-weight:700; color:var(--ink); margin-bottom:4px;
+  }
+  .tabulate-closegap .s{
+    font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin-bottom:8px;
+  }
+  .tabulate-closegap .opt{
+    font-size:13px; color:var(--ink); padding:6px 0; border-top:1px solid var(--line);
+  }
+  .tabulate-closegap .opt:first-of-type{border-top:none;}
+  .tabulate-closegap .opt span{color:var(--ink-faint); font-family:var(--mono); font-size:12px;}
+  .tabulate-closegap .note{
+    font-size:11.5px; color:var(--ink-faint); font-style:italic; margin-top:8px;
+  }
+
+  /* ---------- Bottom bar ---------- */
+  nav.tabbar{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:0;
+    width:100%; max-width:480px;
+    background:rgba(28,28,30,.85);
+    backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 16px calc(12px + var(--safe-bottom));
+  }
+  .today-pill{
+    background:var(--surface2); color:var(--ink); border:none;
+    padding:8px 18px; border-radius:20px; font-size:14px; font-weight:600; cursor:pointer;
+  }
+
+  /* ---------- Settings modal ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.55);
+    display:none; align-items:flex-end; justify-content:center; z-index:50;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal{
+    background:var(--surface); width:100%; max-width:480px;
+    border-radius:18px 18px 0 0; padding:20px 20px calc(24px + var(--safe-bottom));
+    box-sizing:border-box; overflow-x:hidden;
+  }
+  .modal h2{font-size:17px; margin:0 0 4px;}
+  .modal p{font-size:12.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.5;}
+  .modal input[type=date]{
+    width:100%; max-width:100%; min-width:0; box-sizing:border-box;
+    background:var(--surface2); border:1px solid var(--line); border-radius:10px;
+    color:var(--ink); padding:10px 12px; font-size:16px; font-family:var(--font); margin-bottom:16px;
+    -webkit-appearance:none; appearance:none;
+  }
+  .modal label{display:block; font-size:12px; color:var(--ink-soft); margin:0 0 6px;}
+  .modal input[type=number]{
+    width:100%; background:var(--surface2); border:1px solid var(--line); border-radius:10px;
+    color:var(--ink); padding:10px 12px; font-size:16px; font-family:var(--font); margin-bottom:16px;
+  }
+  .goal-weight-row{display:flex; gap:8px; margin-bottom:16px;}
+  .goal-weight-row input{
+    flex:1; min-width:0; background:var(--surface2); border:1px solid var(--line); border-radius:10px;
+    color:var(--ink); padding:10px 12px; font-size:16px; font-family:var(--font); box-sizing:border-box;
+  }
+  .modal-actions{display:flex; gap:10px;}
+  .modal-actions button{
+    flex:1; padding:12px; border-radius:12px; border:none; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .btn-cancel{background:var(--surface2); color:var(--ink);}
+  .btn-save{background:var(--training); color:#fff;}
+
+  .modal select{
+    width:100%; background:var(--surface2); border:1px solid var(--line); border-radius:10px;
+    color:var(--ink); padding:10px 12px; font-size:16px; font-family:var(--font);
+  }
+  .ex-edit-row{
+    display:flex; gap:8px; align-items:center; margin-top:8px;
+  }
+  .ex-edit-row input{
+    background:var(--surface2); border:1px solid var(--line); border-radius:9px;
+    color:var(--ink); padding:9px 10px; font-size:16px; font-family:var(--font);
+  }
+  .ex-edit-row input.ex-name{flex:1; min-width:0;}
+  .ex-edit-row input.ex-sets{width:92px; flex:0 0 auto;}
+  .ex-edit-row .ex-remove{
+    flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:none;
+    background:var(--surface2); color:var(--note); font-size:16px; cursor:pointer;
+  }
+  .btn-add-ex{
+    margin-top:10px; width:100%; padding:10px; border-radius:10px; border:1px dashed var(--line);
+    background:none; color:var(--training); font-size:14px; font-weight:600; cursor:pointer;
+  }
+  .btn-reset{
+    display:block; width:100%; margin-top:10px; padding:10px; border-radius:10px; border:none;
+    background:none; color:var(--note); font-size:13px; cursor:pointer;
+  }
+  .workout-kcal-field{margin-top:14px;}
+  .workout-kcal-field label{display:block; font-size:12px; color:var(--ink-soft); margin:0 0 6px;}
+  .workout-kcal-field input{
+    width:100%; background:var(--surface2); border:1px solid var(--line); border-radius:10px;
+    color:var(--ink); padding:10px 12px; font-size:16px; font-family:var(--font); box-sizing:border-box;
+  }
+
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;} }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="agenda-head" id="agendaHead"></div>
+    <div class="topbar-actions">
+      <button class="iconbtn" id="expandBtn" title="Show full month">
+        <svg id="expandIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="iconbtn" id="settingsBtn" title="Plan start date">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="weekday-row">
+    <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="summary-card" id="summaryCard"></div>
+  <div class="agenda" id="agenda"></div>
+</div>
+
+<nav class="tabbar">
+  <button class="today-pill" id="todayBtn">Today</button>
+</nav>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>Plan settings</h2>
+    <p>This date is Day 1 of your journey and drives the Day counter. Training days still follow their real weekday (Mon = HIIT, Tue = Upper + Arms, etc.) no matter what date you pick.</p>
+    <input type="date" id="startDateInput">
+    <label for="weightInput">Body weight (kg) — used to estimate calories burned from steps</label>
+    <input type="number" id="weightInput" min="30" max="200" step="0.1">
+    <label for="budgetInput">Daily calorie budget (kcal)</label>
+    <input type="number" id="budgetInput" min="800" max="4000" step="10">
+    <label>Goal weight range (kg) — used to check if you're on track</label>
+    <div class="goal-weight-row">
+      <input type="number" id="goalWeightMinInput" placeholder="Min e.g. 57.5" step="0.1">
+      <input type="number" id="goalWeightMaxInput" placeholder="Max e.g. 58" step="0.1">
+    </div>
+    <label for="goalDateInput">Goal date</label>
+    <input type="date" id="goalDateInput">
+    <div class="modal-actions">
+      <button class="btn-cancel" id="modalCancel">Cancel</button>
+      <button class="btn-save" id="modalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="trainingModalOverlay">
+  <div class="modal" style="max-height:82vh; overflow-y:auto;">
+    <h2>Edit today's training</h2>
+    <p>Switch the workout group or edit the exercise list — this only changes this one day.</p>
+    <select id="groupSelect"></select>
+    <div id="exerciseEditList" style="margin-top:12px;"></div>
+    <button id="addExerciseBtn" type="button" class="btn-add-ex">+ Add exercise</button>
+    <div class="workout-kcal-field">
+      <label for="workoutKcalInput">Estimated calories burned (e.g. from Apple Watch)</label>
+      <input type="number" inputmode="numeric" id="workoutKcalInput" placeholder="kcal">
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn-cancel" id="trainingModalCancel">Cancel</button>
+      <button class="btn-save" id="trainingModalSave">Save</button>
+    </div>
+    <button id="resetOverrideBtn" type="button" class="btn-reset">Reset to plan default</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="foodModalOverlay">
+  <div class="modal" style="max-height:82vh; overflow-y:auto;">
+    <h2 id="foodModalTitle">Edit meal</h2>
+    <p>Log what you actually ate — remove an item with ×, or add more.</p>
+    <div id="foodEditList"></div>
+    <button id="addFoodBtn" type="button" class="btn-add-ex">+ Add food</button>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn-cancel" id="foodModalCancel">Cancel</button>
+      <button class="btn-save" id="foodModalSave">Save</button>
+    </div>
+    <button id="resetFoodBtn" type="button" class="btn-reset">Reset to plan default</button>
+  </div>
+</div>
+
+<script>
+/* ===================== STANDALONE STORAGE FALLBACK =====================
+   window.storage only exists inside Claude's artifact viewer. If this file
+   is opened on its own (e.g. saved to your phone and added to the home
+   screen), this polyfill makes it work the same way using localStorage,
+   so nothing needs to change elsewhere in the app. */
+if (!window.storage) {
+  const LS_PREFIX = 'dailyplan:';
+  window.storage = {
+    get: async (key) => {
+      const raw = localStorage.getItem(LS_PREFIX + key);
+      if (raw === null) throw new Error('not found');
+      return { key, value: raw, shared: false };
+    },
+    set: async (key, value) => {
+      localStorage.setItem(LS_PREFIX + key, value);
+      return { key, value, shared: false };
+    },
+    delete: async (key) => {
+      localStorage.removeItem(LS_PREFIX + key);
+      return { key, deleted: true, shared: false };
+    },
+    list: async (prefix) => {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(LS_PREFIX)) {
+          const short = k.slice(LS_PREFIX.length);
+          if (!prefix || short.startsWith(prefix)) keys.push(short);
+        }
+      }
+      return { keys, prefix, shared: false };
+    }
+  };
+}
+
+/* ===================== DATA ===================== */
+const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
+const DAY_TYPES = {
+  mon:'HIIT', tue:'Upper + Arms', wed:'Recovery', thu:'Legs',
+  fri:'Active Recovery', sat:'Full Body', sun:'Walk / Rest'
+};
+const TYPE_COLOR = {mon:'#FF9F0A', tue:'#0A84FF', wed:'#8E8E93', thu:'#BF5AF2', fri:'#64D2FF', sat:'#FF375F', sun:'#32D74B'};
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const MEALS = {
+  mon:{breakfast:'Protein shake: 1 scoop whey + water + ½ banana.',
+       lunch:'Supergreen salad: 100g chicken breast + 1 egg + 2 cups salad vegetables + 1 tsp dressing.',
+       snack:'Matcha: 30g OATSIDE Barista Blend + 30g matcha mixture/hot water + ice, plus 1 small fruit.',
+       dinner:'Chinese home-cooked: ~100–120g lean meat/fish + 1.5–2 cups vegetables. Keep sauce/oil moderate; optional ½ cup cooked rice if hungry.'},
+  tue:{breakfast:'Overnight oats: 30g oats + 100ml unsweetened/low-cal milk or water + ½–1 cup fruit + ½ scoop protein powder.',
+       lunch:'Silken tofu bowl: ~150g silken tofu + 1 egg + tomato + greens + 10g parmesan.',
+       snack:'Plain yogurt ~100–150g + 10–15g oat crunch.',
+       dinner:'Chinese home-cooked: ~100g meat + ~100g second protein/meat + 1.5–2 cups vegetables. Control oil/sauce.'},
+  wed:{breakfast:'2 boiled eggs + 1 small fruit.',
+       lunch:'Supergreen salad: 100g prawns + 1 egg + 2 cups salad vegetables + 1 tsp dressing.',
+       snack:'Matcha drink + 100g yogurt.',
+       dinner:'100–120g chicken/fish + 1.5–2 cups vegetables; add ½ cup cooked rice if needed.'},
+  thu:{breakfast:'Overnight oats: 30g oats + 100ml milk/water + fruit + ½ scoop protein.',
+       lunch:'Silken tofu bowl: ~150g tofu + 1 egg + tomato + greens + 10g parmesan.',
+       snack:'100–150g yogurt + berries + 10–15g oat crunch.',
+       dinner:'Chinese home-cooked: ~100g meat + ~100g second protein + 1.5–2 cups vegetables; moderate oil/sauce.'},
+  fri:{breakfast:'Protein shake: 1 scoop whey + water + ½ banana.',
+       lunch:'Chicken wrap: 1 wholemeal wrap + 100g chicken + lettuce/cucumber/carrot + light dressing.',
+       snack:'Matcha drink + 1 small fruit.',
+       dinner:'Salmon 100–120g + 80–100g cooked rice + 1.5 cups vegetables. Keep oil low.'},
+  sat:{breakfast:'2 boiled eggs + 1 small fruit.',
+       lunch:'Supergreen salad: 100g chicken + 1 egg + 2 cups vegetables + 1 tsp dressing.',
+       snack:'Matcha drink + 100–150g yogurt.',
+       dinner:'Chinese home-cooked: ~100–120g lean protein + 1.5–2 cups vegetables; moderate oil/sauce.'},
+  sun:{breakfast:'Overnight oats: 30g oats + 100ml milk/water + fruit + ½ scoop protein.',
+       lunch:'Silken tofu: ~150g tofu + 1 egg + tomato + greens.',
+       snack:'100–150g yogurt + 1 small fruit.',
+       dinner:'Chinese home-cooked meal: take a slightly smaller portion than usual, prioritise protein and vegetables.'}
+};
+
+const CORE = [
+  {name:'Reverse crunch', sets:'× 15'},
+  {name:'Leg raise', sets:'× 12'},
+  {name:'Dead bug', sets:'× 10/side'},
+  {name:'Plank', sets:'× 30–45 sec'}
+];
+
+const EXERCISES = {
+  tue:[
+    {name:'Lat pulldown', sets:'3 × 10–12'},
+    {name:'Chest press', sets:'3 × 10–12'},
+    {name:'Seated row', sets:'3 × 10–12'},
+    {name:'Dumbbell shoulder press', sets:'2 × 10–12'},
+    {name:'Dumbbell lateral raise', sets:'2 × 12–15'},
+    {name:'Tricep pushdown', sets:'2 × 12–15'},
+    {name:'Dumbbell bicep curl', sets:'2 × 12–15'}
+  ],
+  thu:[
+    {name:'Dumbbell Romanian deadlift', sets:'3 × 10–12'},
+    {name:'Dumbbell squat', sets:'3 × 10–12'},
+    {name:'Bulgarian split squat', sets:'2 × 10/leg'},
+    {name:'Leg curl', sets:'3 × 12–15'},
+    {name:'Leg extension', sets:'2 × 12–15'},
+    {name:'Hip abduction', sets:'2 × 15–20'}
+  ],
+  sat:[
+    {name:'Goblet squat', sets:'3 × 10–12'},
+    {name:'Dumbbell Romanian deadlift', sets:'3 × 10–12'},
+    {name:'Lat pulldown', sets:'3 × 10–12'},
+    {name:'Dumbbell chest press', sets:'3 × 10–12'},
+    {name:'Lateral raise', sets:'2 × 12–15'},
+    {name:'Tricep extension', sets:'2 × 12–15'},
+    {name:'Bicep curl', sets:'2 × 12–15'}
+  ]
+};
+
+const WEEKS = [
+  {n:1, theme:'Foundation', hiitRounds:6, hiitSession:'~30 min', wedWalk:'20–30 min', satCardio:'10 min',
+   progression:'Use a comfortable starting weight. Finish most sets with ~2–3 reps left in reserve. Learn the movement and record your weights/reps.'},
+  {n:2, theme:'Build', hiitRounds:7, hiitSession:'~35 min', wedWalk:'20–30 min', satCardio:'15 min',
+   progression:'Keep the same exercises. Try to add 1–2 reps per set. If you already hit the top of the rep range with good form, increase the smallest practical weight.'},
+  {n:3, theme:'Push', hiitRounds:8, hiitSession:'~35–40 min', wedWalk:'20–30 min', satCardio:'15–20 min',
+   progression:'Hardest week. Use the new weight where earned. Aim for the top of the rep range; final 2–3 reps should be challenging but controlled. Do not train to failure.'},
+  {n:4, theme:'Consolidate', hiitRounds:6, hiitSession:'~30 min', wedWalk:'15–30 min', satCardio:'10 min',
+   progression:'Consolidation week. Keep Week 3 weights if form is good, but do not force increases. Leave ~2–3 reps in reserve and prioritise recovery.'}
+];
+
+const CAT_COLOR = {meal:'#32D74B', training:'#0A84FF', steps:'#FF9F0A', note:'#FF375F', calorie:'#FF453A'};
+const GOAL_COLOR = {steps:'#FF9F0A', calorie:'#32D74B', exercise:'#0A84FF'};
+const OVER_BUDGET_COLOR = '#FF453A';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 9 17 20 6"/></svg>';
+
+/* ===================== DATE HELPERS ===================== */
+function ymd(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
+function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function startOfWeek(d){ const day=d.getDay(); const diff=(day+6)%7; return new Date(d.getFullYear(), d.getMonth(), d.getDate()-diff); }
+function sameDate(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+
+let planStart = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+let bodyWeightKg = 59;
+let calorieBudget = 1250;
+let goalWeightMin = null;
+let goalWeightMax = null;
+let goalDate = null;
+const STEP_TARGET = 7000;
+function caloriesFromSteps(steps, weightKg){
+  return Math.round(steps * weightKg * 0.0005);
+}
+
+function dateToPlanDay(d){
+  const diff = Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate()) - new Date(planStart.getFullYear(),planStart.getMonth(),planStart.getDate())) / 86400000);
+  if(diff < 0) return null;
+  let weekIdx = Math.floor(diff/7);
+  if(weekIdx > 3) weekIdx = 3;
+  const dayKey = DAY_KEYS[(d.getDay()+6)%7]; // always the real calendar weekday (Mon=HIIT, Tue=Upper+Arms, etc.), independent of planStart's weekday
+  return {weekIdx, dayKey, dayNumber: diff+1};
+}
+
+/* ===================== ROWS ===================== */
+function defaultTrainingBlock(effKey, w){
+  const rows = [];
+  if(effKey==='mon'){
+    rows.push({id:'hiit', cat:'training', title:'HIIT', subtitle:`${w.hiitRounds} rounds — 1 min fast + 1.5 min easy jog/walk · ~${w.hiitSession} total`, checkable:true});
+  } else if(effKey==='wed'){
+    rows.push({id:'recovery', cat:'training', title:'Recovery', subtitle:`7k steps min + optional ${w.wedWalk} easy walk/cycle`, checkable:true});
+  } else if(effKey==='fri'){
+    rows.push({id:'active-recovery', cat:'training', title:'Active Recovery', subtitle:'7,000–8,000 easy steps + 5–10 min mobility/stretching', checkable:true});
+  } else if(effKey==='sun'){
+    rows.push({id:'rest', cat:'training', title:'Walk / Rest', subtitle:'7,000 easy steps, optional gentle stretching', checkable:true});
+  } else {
+    EXERCISES[effKey].forEach((ex,i)=> rows.push({id:'ex-'+i, cat:'training', title:ex.name, subtitle:ex.sets, checkable:true}));
+    rows.push({id:'core', cat:'training', title:'Core circuit', subtitle: CORE.map(c=>c.name+' '+c.sets).join(' · ')+' — 2–3 rounds', checkable:true});
+    if(effKey==='sat'){
+      rows.push({id:'cardio', cat:'training', title:'Post-workout cardio', subtitle:`${w.satCardio} easy/moderate · treadmill → bike → elliptical → StairMaster`, checkable:true});
+    }
+  }
+  return rows;
+}
+
+function getLoggedMealItems(mealOverride, mealKey){
+  if(mealOverride && mealOverride[mealKey] && mealOverride[mealKey].length){
+    return mealOverride[mealKey];
+  }
+  return [];
+}
+
+function seedMealItems(mealOverride, mealKey, defaultDesc){
+  if(mealOverride && mealOverride[mealKey] && mealOverride[mealKey].length){
+    return mealOverride[mealKey];
+  }
+  return [{id:'d0', name: defaultDesc, kcal: 0}];
+}
+
+function buildAgendaRows(dayKey, weekIdx, override, mealOverride){
+  const w = WEEKS[weekIdx];
+  const m = MEALS[dayKey];
+  const effKey = override ? override.groupKey : dayKey;
+  const rows = [];
+  rows.push({id:'steps-pre', cat:'steps', title:'Pre-morning steps', subtitle:'Steps checkpoint', checkable:true});
+  rows.push({id:'meal-breakfast', cat:'meal', mealKey:'breakfast', title:'Breakfast', checkable:false, suggestion: m.breakfast, items: getLoggedMealItems(mealOverride,'breakfast')});
+
+  if(override && override.exercises && override.exercises.length){
+    override.exercises.forEach(ex=> rows.push({id:'ov-'+ex.id, cat:'training', title:ex.name, subtitle:ex.sets||'', checkable:true}));
+  } else {
+    rows.push(...defaultTrainingBlock(effKey, w));
+  }
+  if(['tue','thu','sat'].includes(effKey)){
+    rows.push({id:'progression', cat:'note', title:`Week ${w.n} progression`, subtitle:w.progression, checkable:false});
+  }
+
+  rows.push({id:'steps-afternoon', cat:'steps', title:'Afternoon steps', subtitle:'Steps checkpoint', checkable:true});
+  rows.push({id:'meal-lunch', cat:'meal', mealKey:'lunch', title:'Lunch', checkable:false, suggestion: m.lunch, items: getLoggedMealItems(mealOverride,'lunch')});
+  rows.push({id:'meal-snack', cat:'meal', mealKey:'snack', title:'Snack', checkable:false, suggestion: m.snack, items: getLoggedMealItems(mealOverride,'snack')});
+  rows.push({id:'meal-dinner', cat:'meal', mealKey:'dinner', title:'Dinner', checkable:false, suggestion: m.dinner, items: getLoggedMealItems(mealOverride,'dinner')});
+  rows.push({id:'steps-post', cat:'steps', title:'Post-dinner steps', subtitle:'Steps checkpoint', checkable:true});
+  return rows;
+}
+
+/* ===================== STORAGE ===================== */
+const checksCache = {};
+
+async function loadChecks(dateStr){
+  if(dateStr in checksCache) return checksCache[dateStr];
+  try{
+    const res = await window.storage.get('day:'+dateStr);
+    if(dateStr in checksCache) return checksCache[dateStr]; // a save landed while this fetch was in flight
+    if(res && res.value){
+      checksCache[dateStr] = JSON.parse(res.value);
+      return checksCache[dateStr];
+    }
+  }catch(e){
+    if(dateStr in checksCache) return checksCache[dateStr];
+  }
+  if(!(dateStr in checksCache)) checksCache[dateStr] = {};
+  return checksCache[dateStr];
+}
+async function saveChecks(dateStr, checks){
+  checksCache[dateStr] = checks;
+  try{ await window.storage.set('day:'+dateStr, JSON.stringify(checks)); }catch(e){}
+}
+
+const overridesCache = {};
+async function loadOverride(dateStr){
+  if(dateStr in overridesCache) return overridesCache[dateStr];
+  try{
+    const res = await window.storage.get('override:'+dateStr);
+    if(dateStr in overridesCache) return overridesCache[dateStr]; // a save landed while this fetch was in flight
+    if(res && res.value){
+      overridesCache[dateStr] = JSON.parse(res.value);
+      return overridesCache[dateStr];
+    }
+  }catch(e){
+    if(dateStr in overridesCache) return overridesCache[dateStr];
+  }
+  if(!(dateStr in overridesCache)) overridesCache[dateStr] = null;
+  return overridesCache[dateStr];
+}
+async function saveOverride(dateStr, override){
+  overridesCache[dateStr] = override;
+  try{
+    if(override) await window.storage.set('override:'+dateStr, JSON.stringify(override));
+    else await window.storage.delete('override:'+dateStr);
+  }catch(e){}
+}
+
+const mealOverridesCache = {};
+async function loadMealOverride(dateStr){
+  if(dateStr in mealOverridesCache) return mealOverridesCache[dateStr];
+  try{
+    const res = await window.storage.get('mealOverride:'+dateStr);
+    if(dateStr in mealOverridesCache) return mealOverridesCache[dateStr]; // a save landed while this fetch was in flight
+    if(res && res.value){
+      mealOverridesCache[dateStr] = JSON.parse(res.value);
+      return mealOverridesCache[dateStr];
+    }
+  }catch(e){
+    if(dateStr in mealOverridesCache) return mealOverridesCache[dateStr];
+  }
+  if(!(dateStr in mealOverridesCache)) mealOverridesCache[dateStr] = null;
+  return mealOverridesCache[dateStr];
+}
+async function saveMealOverride(dateStr, override){
+  mealOverridesCache[dateStr] = override;
+  try{
+    if(override) await window.storage.set('mealOverride:'+dateStr, JSON.stringify(override));
+    else await window.storage.delete('mealOverride:'+dateStr);
+  }catch(e){}
+}
+async function loadPlanStart(){
+  try{
+    const res = await window.storage.get('planStart');
+    if(res && res.value) return parseYmd(res.value);
+  }catch(e){}
+  return null;
+}
+async function savePlanStart(d){
+  try{ await window.storage.set('planStart', ymd(d)); }catch(e){}
+}
+async function loadBodyWeight(){
+  try{
+    const res = await window.storage.get('bodyWeight');
+    if(res && res.value) return parseFloat(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveBodyWeight(kg){
+  try{ await window.storage.set('bodyWeight', String(kg)); }catch(e){}
+}
+async function loadCalorieBudget(){
+  try{
+    const res = await window.storage.get('calorieBudget');
+    if(res && res.value) return parseFloat(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveCalorieBudget(kcal){
+  try{ await window.storage.set('calorieBudget', String(kcal)); }catch(e){}
+}
+async function loadGoal(){
+  try{
+    const res = await window.storage.get('goal');
+    if(res && res.value) return JSON.parse(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveGoal(goal){
+  try{ await window.storage.set('goal', JSON.stringify(goal)); }catch(e){}
+}
+async function loadCalendarExpanded(){
+  try{
+    const res = await window.storage.get('calendarExpanded');
+    if(res && res.value != null) return res.value === 'true';
+  }catch(e){}
+  return null;
+}
+async function saveCalendarExpanded(val){
+  try{ await window.storage.set('calendarExpanded', String(val)); }catch(e){}
+}
+async function loadLastView(){
+  try{
+    const res = await window.storage.get('lastView');
+    if(res && res.value) return JSON.parse(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveLastView(v){
+  try{ await window.storage.set('lastView', JSON.stringify(v)); }catch(e){}
+}
+
+/* ===================== STATE ===================== */
+const today = new Date();
+let viewYear = today.getFullYear();
+let viewMonth = today.getMonth();
+let selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+let currentChecks = {};
+let calendarExpanded = false;
+
+/* ===================== RENDER ===================== */
+function renderTopMeta(){
+  // month/year label removed from UI — kept as a no-op so existing call sites stay safe
+}
+
+function computeGoalState(dayKey, weekIdx, checks, override, mealOverride){
+  const rows = buildAgendaRows(dayKey, weekIdx, override, mealOverride);
+  const stepRows = rows.filter(r=>r.cat==='steps');
+  const stepsTotal = stepRows.reduce((sum,r)=> sum + (Number(checks[r.id])||0), 0);
+  const stepsComplete = stepsTotal >= STEP_TARGET;
+  const exRows = rows.filter(r=>r.cat==='training' && r.checkable);
+  const exerciseComplete = exRows.length>0 && exRows.every(r=>checks[r.id]);
+  const mealRows = rows.filter(r=>r.cat==='meal');
+  const eatenTotal = mealRows.reduce((s,r)=> s + r.items.reduce((s2,it)=> s2+(Number(it.kcal)||0), 0), 0);
+  const calorieComplete = eatenTotal > 0 && eatenTotal <= calorieBudget;
+  return {steps:stepsComplete, calorie:calorieComplete, exercise:exerciseComplete};
+}
+
+async function updateDotsForDate(dateStr, checks){
+  const group = document.querySelector('.dots[data-datestr="'+dateStr+'"]');
+  if(!group) return;
+  const d = parseYmd(dateStr);
+  const info = dateToPlanDay(d);
+  if(!info) return;
+  const override = await loadOverride(dateStr);
+  const mealOverride = await loadMealOverride(dateStr);
+  const state = computeGoalState(info.dayKey, info.weekIdx, checks, override, mealOverride);
+  group.querySelectorAll('.dot').forEach(dot=>{
+    const g = dot.dataset.goal;
+    dot.style.background = state[g] ? GOAL_COLOR[g] : '#5A5A5C';
+  });
+}
+
+function stepsTotalFromChecks(checks){
+  return ['steps-pre','steps-afternoon','steps-post'].reduce((s,id)=> s + (Number(checks[id])||0), 0);
+}
+
+async function computeStepStreak(dateStr){
+  let streak = 0;
+  let cursor = parseYmd(dateStr);
+  for(let guard=0; guard<400; guard++){
+    const info = dateToPlanDay(cursor);
+    if(!info) break;
+    const checks = await loadChecks(ymd(cursor));
+    if(stepsTotalFromChecks(checks) >= STEP_TARGET){
+      streak++;
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate()-1);
+    } else break;
+  }
+  return streak;
+}
+
+async function renderSummaryCard(dateStr, checks, eaten, exerciseBurned){
+  const el = document.getElementById('summaryCard');
+  if(!el) return;
+  exerciseBurned = exerciseBurned || 0;
+  const total = stepsTotalFromChecks(checks);
+  const stepsPct = Math.min(100, Math.round((total/STEP_TARGET)*100));
+  const eatenPct = Math.min(100, Math.round((eaten/calorieBudget)*100));
+  const eatenColor = eaten===0 ? 'rgba(255,255,255,.14)' : (eaten<=calorieBudget ? GOAL_COLOR.calorie : OVER_BUDGET_COLOR);
+  const streak = await computeStepStreak(dateStr);
+  const streakPct = Math.min(100, Math.round((streak/7)*100));
+
+  const stepsBurned = caloriesFromSteps(total, bodyWeightKg);
+  const deficit = Math.round((calorieBudget - eaten) + stepsBurned + exerciseBurned);
+  const DEFICIT_TARGET = 500;
+  const deficitPct = Math.min(100, Math.max(0, Math.round((deficit/DEFICIT_TARGET)*100)));
+  const deficitColor = deficit >= 0 ? GOAL_COLOR.calorie : OVER_BUDGET_COLOR;
+  const deficitLabel = (deficit>=0?'+':'−') + Math.abs(deficit).toLocaleString();
+
+  el.innerHTML = `
+    <div class="sum-item">
+      <div class="sum-label">Steps</div>
+      <div class="sum-value"><b>${total.toLocaleString()}</b><span>/ ${STEP_TARGET.toLocaleString()}</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${stepsPct}%;background:${GOAL_COLOR.steps}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Consumed</div>
+      <div class="sum-value"><b>${eaten.toLocaleString()}</b><span>/ ${calorieBudget.toLocaleString()}</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${eatenPct}%;background:${eatenColor}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Deficit</div>
+      <div class="sum-value"><b>${deficitLabel}</b><span>kcal</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${deficitPct}%;background:${deficitColor}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Streak</div>
+      <div class="sum-value"><b>${streak}</b><span>day${streak===1?'':'s'}</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${streakPct}%;background:${GOAL_COLOR.exercise}"></div></div>
+    </div>
+  `;
+}
+
+const KCAL_PER_KG = 7700;
+
+function estimateActivityOptions(gapKcal, weightKg){
+  const activities = [
+    {name:'jump rope', met:11},
+    {name:'bodyweight circuit (squats, burpees, etc.)', met:8},
+    {name:'brisk walk', met:4.3}
+  ];
+  return activities.map(a=>{
+    const kcalPerMin = a.met * 3.5 * weightKg / 200;
+    const minutes = Math.max(1, Math.round(gapKcal / kcalPerMin));
+    const actualKcal = Math.round(minutes * kcalPerMin);
+    return {name:a.name, minutes, kcal:actualKcal};
+  });
+}
+
+function buildTabulateSection(currentChecks, eaten, exerciseBurned){
+  const tabulated = !!currentChecks['tabulated'];
+  if(!tabulated){
+    return `<button type="button" class="tabulate-btn" id="tabulateBtn">Tabulate Progress</button>`;
+  }
+
+  const stepsTotal = stepsTotalFromChecks(currentChecks);
+  const stepsBurned = caloriesFromSteps(stepsTotal, bodyWeightKg);
+  const totalBurned = stepsBurned + (exerciseBurned||0);
+  const deficit = Math.round((calorieBudget - eaten) + totalBurned);
+
+  let headline;
+  const PROJECTION_DAYS = 7;
+  if(eaten === 0){
+    headline = `Log your meals to get an accurate projection.`;
+  } else if(deficit > 0){
+    const projectedWeight = bodyWeightKg - (deficit * PROJECTION_DAYS / KCAL_PER_KG);
+    headline = `You'll be ${projectedWeight.toFixed(1)}kg in ${PROJECTION_DAYS} days if you keep this up!`;
+  } else if(deficit === 0){
+    headline = `You're at maintenance today — no weight change projected over the next ${PROJECTION_DAYS} days if this repeats.`;
+  } else {
+    const projectedWeight = bodyWeightKg + (Math.abs(deficit) * PROJECTION_DAYS / KCAL_PER_KG);
+    headline = `You're in a surplus — you'll be ${projectedWeight.toFixed(1)}kg in ${PROJECTION_DAYS} days if this repeats. That's a gain, not a loss.`;
+  }
+
+  let cautionCount = 0;
+
+  let deficitNote;
+  if(deficit <= 0){
+    deficitNote = `Your deficit is ${deficit.toLocaleString()} kcal — that's a surplus, not a deficit.`;
+    cautionCount++;
+  } else if(deficit >= 200 && deficit <= 300){
+    deficitNote = `Your deficit is ${deficit.toLocaleString()} kcal — within range (200–250 kcal best).`;
+  } else if(deficit < 200){
+    deficitNote = `Your deficit is ${deficit.toLocaleString()} kcal — a bit low, aim for the 200–250 kcal sweet spot.`;
+    cautionCount++;
+  } else {
+    deficitNote = `Your deficit is ${deficit.toLocaleString()} kcal — higher than the 200–250 kcal sweet spot; fine occasionally, but don't chase big deficits daily.`;
+    cautionCount++;
+  }
+
+  let burnedNote = '';
+  if(totalBurned > 300){
+    burnedNote = `You burned ${totalBurned.toLocaleString()} kcal — that's on the high side, be careful you don't burn out.`;
+    cautionCount++;
+  }
+
+  let eatenNote = '';
+  if(eaten > 0 && eaten < 900){
+    eatenNote = `You ate ${eaten.toLocaleString()} kcal — that's below goal, be careful not to starve.`;
+    cautionCount++;
+  }
+
+  let closeGapHtml = '';
+  const DEFICIT_FLOOR = 200;
+  if(eaten >= 500){
+    let gap, introLine;
+    if(deficit < DEFICIT_FLOOR){
+      gap = DEFICIT_FLOOR - deficit;
+      introLine = deficit <= 0
+        ? `You're in a ${Math.abs(deficit).toLocaleString()} kcal surplus — burn this off if you want to:`
+        : `${gap.toLocaleString()} kcal short of the ${DEFICIT_FLOOR} kcal mark — any of these would close it:`;
+    } else {
+      gap = 50;
+      introLine = `Already past your target — an optional bonus burn if you feel like more:`;
+    }
+    const options = estimateActivityOptions(gap, bodyWeightKg);
+    closeGapHtml = `<div class="tabulate-closegap">
+      <div class="t">${introLine}</div>
+      ${options.map(o=>`<div class="opt">${o.minutes} min ${o.name} <span>(~${o.kcal} kcal)</span></div>`).join('')}
+      <div class="note">No pressure — tomorrow's a fresh shot at it too.</div>
+    </div>`;
+  }
+
+  let rating, ratingClass;
+  if(eaten === 0){
+    rating = 'Log today\u2019s meals for a real read on how the day went.';
+    ratingClass = 'mixed';
+  } else if(cautionCount === 0){
+    rating = 'Great day — steady, sustainable progress.';
+    ratingClass = 'good';
+  } else if(cautionCount === 1){
+    rating = 'Good day overall — just keep an eye on that one number.';
+    ratingClass = 'mixed';
+  } else {
+    rating = 'Mixed day — today\u2019s deficit isn\u2019t coming from a sustainable place. Adjust tomorrow.';
+    ratingClass = 'poor';
+  }
+
+  let goalHtml = '';
+  if(eaten > 0 && goalWeightMin && goalWeightMax && goalDate){
+    const goalDateObj = parseYmd(goalDate);
+    const daysToGoal = Math.round((goalDateObj - selectedDate) / 86400000);
+    const goalDateLabel = goalDateObj.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+    let goalLine;
+    if(daysToGoal < 0){
+      goalLine = `Your goal date (${goalDateLabel}) has passed.`;
+    } else if(daysToGoal === 0){
+      goalLine = `Today is your goal date!`;
+    } else {
+      const projectedAtGoal = bodyWeightKg - (deficit * daysToGoal / KCAL_PER_KG);
+      const onTrack = projectedAtGoal <= goalWeightMax;
+      if(onTrack){
+        goalLine = `<b style="color:${GOAL_COLOR.calorie}">On track</b> — at today's pace you'll be ${projectedAtGoal.toFixed(1)}kg by ${goalDateLabel}, within your ${goalWeightMin}–${goalWeightMax}kg goal.`;
+      } else {
+        const kgOff = (projectedAtGoal - goalWeightMax).toFixed(1);
+        goalLine = `<b style="color:${GOAL_COLOR.steps}">Behind pace</b> — at today's pace you'll be ${projectedAtGoal.toFixed(1)}kg by ${goalDateLabel}, about ${kgOff}kg above your ${goalWeightMin}–${goalWeightMax}kg goal.`;
+      }
+    }
+    goalHtml = `<div class="tabulate-goal">${goalLine}</div>`;
+  } else if(eaten > 0){
+    goalHtml = `<div class="tabulate-goal">Set a goal weight range + date in settings (gear icon) to see if today's pace is on track.</div>`;
+  }
+
+  return `<div class="tabulate-card">
+    <div class="tabulate-headline">${headline}</div>
+    <div class="tabulate-stats">
+      <div class="tabulate-line">${eaten.toLocaleString()} calories consumed</div>
+      <div class="tabulate-line">${totalBurned.toLocaleString()} calories burned</div>
+      <div class="tabulate-line" style="margin-top:8px;">${deficitNote}</div>
+      ${burnedNote ? `<div class="tabulate-line">${burnedNote}</div>` : ''}
+      ${eatenNote ? `<div class="tabulate-line">${eatenNote}</div>` : ''}
+    </div>
+    ${closeGapHtml}
+    <div class="tabulate-rating ${ratingClass}">${rating}</div>
+    ${goalHtml}
+    <button type="button" class="tabulate-btn" id="tabulateResetBtn" style="margin-top:14px;">Tabulate Again</button>
+  </div>`;
+}
+
+function updateSelectionHighlight(){
+  document.querySelectorAll('.cell').forEach(el=>{
+    const d = parseYmd(el.dataset.datestr);
+    el.classList.toggle('selected', sameDate(d, selectedDate));
+  });
+}
+
+async function renderGrid(){
+  const grid = document.getElementById('grid');
+  grid.classList.toggle('week-mode', !calendarExpanded);
+  let cells;
+
+  if(!calendarExpanded){
+    // week row only, anchored to the selected date's week
+    viewYear = selectedDate.getFullYear();
+    viewMonth = selectedDate.getMonth();
+    renderTopMeta();
+    const weekStart = startOfWeek(selectedDate);
+    cells = [];
+    for(let i=0;i<7;i++){
+      cells.push(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate()+i));
+    }
+  } else {
+    const firstOfMonth = new Date(viewYear, viewMonth, 1);
+    const startWeekday = (firstOfMonth.getDay()+6)%7;
+    const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+    const totalCells = Math.ceil((startWeekday+daysInMonth)/7)*7;
+    const gridStart = new Date(viewYear, viewMonth, 1-startWeekday);
+    cells = [];
+    for(let i=0;i<totalCells;i++){
+      cells.push(new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate()+i));
+    }
+  }
+
+  grid.innerHTML = cells.map(d=>{
+    const inMonth = calendarExpanded ? d.getMonth()===viewMonth : true;
+    const isToday = sameDate(d, today);
+    const isSelected = sameDate(d, selectedDate);
+    const info = dateToPlanDay(d);
+    let dotsHtml = '<div class="dots"></div>';
+    if(info){
+      dotsHtml = `<div class="dots" data-datestr="${ymd(d)}">
+        <div class="dot" data-goal="steps" style="background:#5A5A5C"></div>
+        <div class="dot" data-goal="calorie" style="background:#5A5A5C"></div>
+        <div class="dot" data-goal="exercise" style="background:#5A5A5C"></div>
+      </div>`;
+    }
+    return `<div class="cell ${inMonth?'':'pad'} ${isToday?'today':''} ${isSelected?'selected':''}" data-datestr="${ymd(d)}">
+      <div class="num">${d.getDate()}</div>
+      ${dotsHtml}
+    </div>`;
+  }).join('');
+
+  grid.querySelectorAll('.cell').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const d = parseYmd(el.dataset.datestr);
+      selectedDate = d;
+      if(calendarExpanded && (d.getMonth()!==viewMonth || d.getFullYear()!==viewYear)){
+        viewYear = d.getFullYear(); viewMonth = d.getMonth();
+        onMonthChange();
+      } else {
+        updateSelectionHighlight();
+        renderAgenda();
+      }
+      persistView();
+    });
+  });
+
+  // fill goal dots async
+  const dotGroups = grid.querySelectorAll('.dots[data-datestr]');
+  await Promise.all(Array.from(dotGroups).map(async group=>{
+    const dateStr = group.dataset.datestr;
+    const d = parseYmd(dateStr);
+    const info = dateToPlanDay(d);
+    if(!info) return;
+    const checks = await loadChecks(dateStr);
+    const override = await loadOverride(dateStr);
+    const mealOverride = await loadMealOverride(dateStr);
+    const state = computeGoalState(info.dayKey, info.weekIdx, checks, override, mealOverride);
+    group.querySelectorAll('.dot').forEach(dot=>{
+      const g = dot.dataset.goal;
+      dot.style.background = state[g] ? GOAL_COLOR[g] : '#5A5A5C';
+    });
+  }));
+}
+
+function escapeHtml(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function renderAgenda(){
+  const dateStr = ymd(selectedDate);
+  const info = dateToPlanDay(selectedDate);
+  const head = document.getElementById('agendaHead');
+  const agenda = document.getElementById('agenda');
+  const weekdayLabel = selectedDate.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'}).toUpperCase();
+
+  if(!info){
+    head.innerHTML = `<div class="d">${weekdayLabel}</div><div class="t">Before plan start</div>`;
+    document.getElementById('summaryCard').innerHTML = '';
+    agenda.innerHTML = `<div class="empty-note">Your plan starts ${planStart.toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric'})}. Tap the settings icon to change it.</div>`;
+    return;
+  }
+
+  const w = WEEKS[info.weekIdx];
+  const override = await loadOverride(dateStr);
+  const mealOverride = await loadMealOverride(dateStr);
+  const effKey = override ? override.groupKey : info.dayKey;
+  currentChecks = await loadChecks(dateStr);
+  head.innerHTML = `<div class="d">${weekdayLabel}</div>
+    <div class="t">Day ${info.dayNumber}</div>
+    <div class="s">Week ${w.n} · <b>${w.theme}</b> · ${DAY_TYPES[effKey]}</div>`;
+
+  const rows = buildAgendaRows(info.dayKey, info.weekIdx, override, mealOverride);
+  const eatenTotal = rows.filter(r=>r.cat==='meal').reduce((s,r)=> s + r.items.reduce((s2,it)=> s2+(Number(it.kcal)||0), 0), 0);
+  const exerciseBurnedTotal = (override && override.workoutKcal) ? override.workoutKcal : 0;
+  await renderSummaryCard(dateStr, currentChecks, eatenTotal, exerciseBurnedTotal);
+
+  let html = '';
+  let i = 0;
+  while(i < rows.length){
+    const r = rows[i];
+    if(r.cat==='training' && r.checkable){
+      // group all consecutive checkable training rows into one card
+      const groupRows = [];
+      while(i < rows.length && rows[i].cat==='training' && rows[i].checkable){
+        groupRows.push(rows[i]); i++;
+      }
+      const trainingKcalTotal = (override && override.workoutKcal) ? override.workoutKcal : 0;
+      const trainingLabel = `Training · ${DAY_TYPES[effKey]}${override?' (edited)':''}` + (trainingKcalTotal>0 ? ` · ${trainingKcalTotal.toLocaleString()} kcal` : '');
+      html += `<div class="group-card">
+        <div class="group-head">
+          <span class="glabel">${trainingLabel}</span>
+          <button class="group-edit training-edit" data-editdate="${dateStr}" data-daykey="${info.dayKey}" data-weekidx="${info.weekIdx}" title="Edit">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+        </div>
+        ${groupRows.map(gr=>{
+          const on = !!currentChecks[gr.id];
+          return `<div class="group-row ${on?'done':''}" data-id="${gr.id}">
+            <div class="row-body"><div class="row-title">${gr.title}</div><div class="row-sub">${gr.subtitle}</div></div>
+            <div class="row-check ${on?'on':''}">${CHECK_SVG}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+      continue;
+    }
+    // non-training rows render as individual cards
+    const on = !!currentChecks[r.id];
+    const color = CAT_COLOR[r.cat];
+    if(r.cat==='steps'){
+      const val = Number(currentChecks[r.id]) || 0;
+      const kcal = caloriesFromSteps(val, bodyWeightKg);
+      html += `<div class="agenda-row steps-row" data-id="${r.id}">
+        <div class="bar" style="background:${color}"></div>
+        <div class="row-body">
+          <div class="row-title">${r.title}</div>
+          <div class="row-sub" data-subfor="${r.id}">${val ? val.toLocaleString()+' steps · ~'+kcal+' kcal' : 'Tap to log steps'}</div>
+        </div>
+        <input type="number" inputmode="numeric" class="steps-input" data-id="${r.id}" value="${val||''}" placeholder="0" min="0" step="100">
+      </div>`;
+    } else if(r.cat==='meal'){
+      const totalKcal = r.items.reduce((s,it)=> s+(Number(it.kcal)||0), 0);
+      const headLabel = r.items.length ? `${r.title} · ${totalKcal.toLocaleString()} kcal` : r.title;
+      html += `<div class="group-card">
+        <div class="group-head">
+          <span class="glabel">${headLabel}</span>
+          <button class="group-edit meal-edit" data-editdate="${dateStr}" data-mealkey="${r.mealKey}" data-mealtitle="${r.title}" title="Edit">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+        </div>
+        ${r.suggestion ? `<div class="meal-suggestion">${escapeHtml(r.suggestion)}</div>` : ''}
+        ${r.items.length ? r.items.map(it=>`
+          <div class="group-row food-item-row" style="cursor:default;">
+            <div class="row-body"><div class="row-title">${escapeHtml(it.name)}</div></div>
+            <div class="row-kcal">${it.kcal ? it.kcal.toLocaleString()+' kcal' : '—'}</div>
+          </div>`).join('') : `
+          <div class="group-row food-item-row empty-meal" style="cursor:default;">
+            <div class="row-body"><div class="row-title">No meals consumed</div></div>
+          </div>`}
+      </div>`;
+    } else if(!r.checkable){
+      html += `<div class="agenda-row cat-note" data-id="${r.id}">
+        <div class="bar" style="background:${color}"></div>
+        <div class="row-body"><div class="row-title">${r.title}</div><div class="row-sub">${r.subtitle}</div></div>
+        <div class="row-note">i</div>
+      </div>`;
+    } else {
+      html += `<div class="agenda-row ${on?'done':''}" data-id="${r.id}">
+        <div class="bar" style="background:${color}"></div>
+        <div class="row-body"><div class="row-title">${r.title}</div><div class="row-sub">${r.subtitle}</div></div>
+        <div class="row-check ${on?'on':''}">${CHECK_SVG}</div>
+      </div>`;
+    }
+    i++;
+  }
+  html += buildTabulateSection(currentChecks, eatenTotal, exerciseBurnedTotal);
+  agenda.innerHTML = html;
+
+  agenda.querySelectorAll('.steps-input').forEach(inp=>{
+    inp.addEventListener('input', async ()=>{
+      const id = inp.dataset.id;
+      const val = Math.max(0, parseInt(inp.value)||0);
+      currentChecks[id] = val;
+      const kcal = caloriesFromSteps(val, bodyWeightKg);
+      const sub = agenda.querySelector(`.row-sub[data-subfor="${id}"]`);
+      if(sub) sub.textContent = val ? val.toLocaleString()+' steps · ~'+kcal+' kcal' : 'Tap to log steps';
+      await saveChecks(dateStr, currentChecks);
+      updateDotsForDate(dateStr, currentChecks);
+      const eaten = rows.filter(r=>r.cat==='meal').reduce((s,r)=> s + r.items.reduce((s2,it)=> s2+(Number(it.kcal)||0), 0), 0);
+      const exerciseBurned = (override && override.workoutKcal) ? override.workoutKcal : 0;
+      renderSummaryCard(dateStr, currentChecks, eaten, exerciseBurned);
+    });
+  });
+
+  agenda.querySelectorAll('.agenda-row:not(.cat-note):not(.steps-row), .group-row:not(.food-item-row)').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      const id = el.dataset.id;
+      currentChecks[id] = !currentChecks[id];
+      el.classList.toggle('done', currentChecks[id]);
+      el.querySelector('.row-check').classList.toggle('on', currentChecks[id]);
+      updateDotsForDate(dateStr, currentChecks);
+      await saveChecks(dateStr, currentChecks);
+      const eaten = rows.filter(r=>r.cat==='meal').reduce((s,r)=> s + r.items.reduce((s2,it)=> s2+(Number(it.kcal)||0), 0), 0);
+      const exerciseBurned = (override && override.workoutKcal) ? override.workoutKcal : 0;
+      renderSummaryCard(dateStr, currentChecks, eaten, exerciseBurned);
+    });
+  });
+
+  agenda.querySelectorAll('.training-edit').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      openTrainingModal(btn.dataset.editdate, btn.dataset.daykey, parseInt(btn.dataset.weekidx));
+    });
+  });
+  agenda.querySelectorAll('.meal-edit').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      openFoodModal(btn.dataset.editdate, btn.dataset.mealkey, btn.dataset.mealtitle);
+    });
+  });
+
+  const tabulateBtn = document.getElementById('tabulateBtn');
+  if(tabulateBtn){
+    tabulateBtn.addEventListener('click', async ()=>{
+      currentChecks['tabulated'] = true;
+      await saveChecks(dateStr, currentChecks);
+      renderAgenda();
+    });
+  }
+  const tabulateResetBtn = document.getElementById('tabulateResetBtn');
+  if(tabulateResetBtn){
+    tabulateResetBtn.addEventListener('click', async ()=>{
+      renderAgenda();
+    });
+  }
+}
+
+function onMonthChange(){
+  renderTopMeta();
+  renderGrid();
+  renderAgenda();
+}
+
+function persistView(){
+  saveLastView({viewYear, viewMonth, selectedDateStr: ymd(selectedDate)});
+}
+
+/* ===================== NAV HANDLERS ===================== */
+document.getElementById('todayBtn').addEventListener('click', ()=>{
+  viewYear = today.getFullYear(); viewMonth = today.getMonth();
+  selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  onMonthChange(); persistView();
+});
+
+/* ---------- settings modal ---------- */
+const modalOverlay = document.getElementById('modalOverlay');
+function updateExpandIcon(){
+  const icon = document.getElementById('expandIcon');
+  const btn = document.getElementById('expandBtn');
+  if(calendarExpanded){
+    icon.innerHTML = '<path d="M18 15l-6-6-6 6"/>';
+    btn.title = 'Show week only';
+  } else {
+    icon.innerHTML = '<path d="M6 9l6 6 6-6"/>';
+    btn.title = 'Show full month';
+  }
+}
+document.getElementById('expandBtn').addEventListener('click', async ()=>{
+  calendarExpanded = !calendarExpanded;
+  updateExpandIcon();
+  await saveCalendarExpanded(calendarExpanded);
+  await renderGrid();
+});
+
+document.getElementById('settingsBtn').addEventListener('click', ()=>{
+  document.getElementById('startDateInput').value = ymd(planStart);
+  document.getElementById('weightInput').value = bodyWeightKg;
+  document.getElementById('budgetInput').value = calorieBudget;
+  document.getElementById('goalWeightMinInput').value = goalWeightMin || '';
+  document.getElementById('goalWeightMaxInput').value = goalWeightMax || '';
+  document.getElementById('goalDateInput').value = goalDate || '';
+  modalOverlay.classList.add('open');
+});
+document.getElementById('modalCancel').addEventListener('click', ()=> modalOverlay.classList.remove('open'));
+modalOverlay.addEventListener('click', (e)=>{ if(e.target===modalOverlay) modalOverlay.classList.remove('open'); });
+document.getElementById('modalSave').addEventListener('click', async ()=>{
+  const val = document.getElementById('startDateInput').value;
+  if(val){
+    planStart = parseYmd(val);
+    await savePlanStart(planStart);
+  }
+  const wVal = parseFloat(document.getElementById('weightInput').value);
+  if(wVal && wVal > 0){
+    bodyWeightKg = wVal;
+    await saveBodyWeight(bodyWeightKg);
+  }
+  const bVal = parseFloat(document.getElementById('budgetInput').value);
+  if(bVal && bVal > 0){
+    calorieBudget = bVal;
+    await saveCalorieBudget(calorieBudget);
+  }
+  const gMinVal = parseFloat(document.getElementById('goalWeightMinInput').value);
+  const gMaxVal = parseFloat(document.getElementById('goalWeightMaxInput').value);
+  const gDateVal = document.getElementById('goalDateInput').value;
+  goalWeightMin = (gMinVal && gMinVal > 0) ? gMinVal : null;
+  goalWeightMax = (gMaxVal && gMaxVal > 0) ? gMaxVal : null;
+  goalDate = gDateVal || null;
+  await saveGoal({min: goalWeightMin, max: goalWeightMax, date: goalDate});
+  renderGrid();
+  renderAgenda();
+  modalOverlay.classList.remove('open');
+});
+
+/* ---------- training edit modal ---------- */
+const trainingModalOverlay = document.getElementById('trainingModalOverlay');
+const groupSelect = document.getElementById('groupSelect');
+const exerciseEditList = document.getElementById('exerciseEditList');
+let editingDateStr = null;
+
+groupSelect.innerHTML = DAY_KEYS.map(k=>`<option value="${k}">${DAY_TYPES[k]}</option>`).join('');
+
+function renderModalBody(groupKey, w, existingOverride){
+  let items;
+  if(existingOverride && existingOverride.groupKey===groupKey && existingOverride.exercises && existingOverride.exercises.length){
+    items = existingOverride.exercises;
+  } else {
+    const rows = defaultTrainingBlock(groupKey, w).filter(r=>r.cat==='training');
+    items = rows.map((r,idx)=>({id:'d'+idx, name:r.title, sets:r.subtitle}));
+  }
+  exerciseEditList.innerHTML = items.map(it=>`
+    <div class="ex-edit-row" data-id="${it.id}">
+      <input class="ex-name" value="${escapeHtml(it.name)}" placeholder="Exercise name">
+      <input class="ex-sets" value="${escapeHtml(it.sets||'')}" placeholder="Sets × reps">
+      <button type="button" class="ex-remove">×</button>
+    </div>`).join('');
+  exerciseEditList.querySelectorAll('.ex-remove').forEach(btn=>{
+    btn.addEventListener('click', ()=> btn.closest('.ex-edit-row').remove());
+  });
+  document.getElementById('workoutKcalInput').value = (existingOverride && existingOverride.groupKey===groupKey && existingOverride.workoutKcal) ? existingOverride.workoutKcal : '';
+}
+
+async function openTrainingModal(dateStr, dayKey, weekIdx){
+  editingDateStr = dateStr;
+  const w = WEEKS[weekIdx];
+  const existingOverride = await loadOverride(dateStr);
+  const groupKey = existingOverride ? existingOverride.groupKey : dayKey;
+  groupSelect.value = groupKey;
+  renderModalBody(groupKey, w, existingOverride);
+  trainingModalOverlay.dataset.weekidx = weekIdx;
+  trainingModalOverlay.classList.add('open');
+}
+
+groupSelect.addEventListener('change', async ()=>{
+  const weekIdx = parseInt(trainingModalOverlay.dataset.weekidx);
+  const w = WEEKS[weekIdx];
+  const existingOverride = await loadOverride(editingDateStr);
+  renderModalBody(groupSelect.value, w, existingOverride);
+});
+
+document.getElementById('addExerciseBtn').addEventListener('click', ()=>{
+  const row = document.createElement('div');
+  row.className = 'ex-edit-row';
+  row.dataset.id = 'new'+Date.now()+Math.floor(Math.random()*1000);
+  row.innerHTML = `<input class="ex-name" placeholder="Exercise name">
+    <input class="ex-sets" placeholder="Sets × reps">
+    <button type="button" class="ex-remove">×</button>`;
+  row.querySelector('.ex-remove').addEventListener('click', ()=> row.remove());
+  exerciseEditList.appendChild(row);
+  row.querySelector('.ex-name').focus();
+});
+
+document.getElementById('trainingModalCancel').addEventListener('click', ()=> trainingModalOverlay.classList.remove('open'));
+trainingModalOverlay.addEventListener('click', (e)=>{ if(e.target===trainingModalOverlay) trainingModalOverlay.classList.remove('open'); });
+
+document.getElementById('trainingModalSave').addEventListener('click', async ()=>{
+  const groupKey = groupSelect.value;
+  const exercises = Array.from(exerciseEditList.querySelectorAll('.ex-edit-row')).map(row=>({
+    id: row.dataset.id,
+    name: row.querySelector('.ex-name').value.trim(),
+    sets: row.querySelector('.ex-sets').value.trim()
+  })).filter(e=>e.name);
+  const workoutKcal = Math.max(0, parseInt(document.getElementById('workoutKcalInput').value)||0);
+  const override = {groupKey, exercises, workoutKcal};
+  await saveOverride(editingDateStr, override);
+  trainingModalOverlay.classList.remove('open');
+  if(ymd(selectedDate)===editingDateStr){ await renderAgenda(); }
+  const checks = await loadChecks(editingDateStr);
+  updateDotsForDate(editingDateStr, checks);
+});
+
+document.getElementById('resetOverrideBtn').addEventListener('click', async ()=>{
+  await saveOverride(editingDateStr, null);
+  trainingModalOverlay.classList.remove('open');
+  if(ymd(selectedDate)===editingDateStr){ await renderAgenda(); }
+  const checks = await loadChecks(editingDateStr);
+  updateDotsForDate(editingDateStr, checks);
+});
+
+/* ---------- food edit modal ---------- */
+const foodModalOverlay = document.getElementById('foodModalOverlay');
+const foodEditList = document.getElementById('foodEditList');
+let editingFoodDateStr = null;
+let editingMealKey = null;
+
+function renderFoodEditRows(items){
+  foodEditList.innerHTML = items.map(it=>`
+    <div class="ex-edit-row" data-id="${it.id}">
+      <input class="ex-name" value="${escapeHtml(it.name)}" placeholder="Food name">
+      <input class="ex-sets" type="number" inputmode="numeric" value="${it.kcal||''}" placeholder="kcal">
+      <button type="button" class="ex-remove">×</button>
+    </div>`).join('');
+  foodEditList.querySelectorAll('.ex-remove').forEach(btn=>{
+    btn.addEventListener('click', ()=> btn.closest('.ex-edit-row').remove());
+  });
+}
+
+async function openFoodModal(dateStr, mealKey, mealTitle){
+  editingFoodDateStr = dateStr;
+  editingMealKey = mealKey;
+  document.getElementById('foodModalTitle').textContent = 'Edit '+mealTitle;
+  const info = dateToPlanDay(parseYmd(dateStr));
+  const defaultDesc = info ? MEALS[info.dayKey][mealKey] : '';
+  const override = await loadMealOverride(dateStr);
+  const items = seedMealItems(override, mealKey, defaultDesc);
+  renderFoodEditRows(items);
+  foodModalOverlay.classList.add('open');
+}
+
+document.getElementById('addFoodBtn').addEventListener('click', ()=>{
+  const row = document.createElement('div');
+  row.className = 'ex-edit-row';
+  row.dataset.id = 'new'+Date.now()+Math.floor(Math.random()*1000);
+  row.innerHTML = `<input class="ex-name" placeholder="Food name">
+    <input class="ex-sets" type="number" inputmode="numeric" placeholder="kcal">
+    <button type="button" class="ex-remove">×</button>`;
+  row.querySelector('.ex-remove').addEventListener('click', ()=> row.remove());
+  foodEditList.appendChild(row);
+  row.querySelector('.ex-name').focus();
+});
+
+document.getElementById('foodModalCancel').addEventListener('click', ()=> foodModalOverlay.classList.remove('open'));
+foodModalOverlay.addEventListener('click', (e)=>{ if(e.target===foodModalOverlay) foodModalOverlay.classList.remove('open'); });
+
+async function refreshAfterFoodEdit(){
+  foodModalOverlay.classList.remove('open');
+  if(ymd(selectedDate)===editingFoodDateStr){ await renderAgenda(); }
+  const checks = await loadChecks(editingFoodDateStr);
+  updateDotsForDate(editingFoodDateStr, checks);
+}
+
+document.getElementById('foodModalSave').addEventListener('click', async ()=>{
+  const items = Array.from(foodEditList.querySelectorAll('.ex-edit-row')).map(row=>({
+    id: row.dataset.id,
+    name: row.querySelector('.ex-name').value.trim(),
+    kcal: Math.max(0, parseInt(row.querySelector('.ex-sets').value)||0)
+  })).filter(it=>it.name);
+  const override = (await loadMealOverride(editingFoodDateStr)) || {};
+  override[editingMealKey] = items;
+  await saveMealOverride(editingFoodDateStr, override);
+  await refreshAfterFoodEdit();
+});
+
+document.getElementById('resetFoodBtn').addEventListener('click', async ()=>{
+  const override = (await loadMealOverride(editingFoodDateStr)) || {};
+  delete override[editingMealKey];
+  await saveMealOverride(editingFoodDateStr, override);
+  await refreshAfterFoodEdit();
+});
+
+/* ===================== INIT ===================== */
+(async function init(){
+  const savedStart = await loadPlanStart();
+  if(savedStart) planStart = savedStart;
+  else await savePlanStart(planStart);
+
+  const savedWeight = await loadBodyWeight();
+  if(savedWeight) bodyWeightKg = savedWeight;
+  else await saveBodyWeight(bodyWeightKg);
+
+  const savedBudget = await loadCalorieBudget();
+  if(savedBudget) calorieBudget = savedBudget;
+  else await saveCalorieBudget(calorieBudget);
+
+  const savedGoal = await loadGoal();
+  if(savedGoal){
+    goalWeightMin = savedGoal.min || null;
+    goalWeightMax = savedGoal.max || null;
+    goalDate = savedGoal.date || null;
+  }
+
+  const savedExpanded = await loadCalendarExpanded();
+  if(savedExpanded !== null) calendarExpanded = savedExpanded;
+  else await saveCalendarExpanded(calendarExpanded);
+  updateExpandIcon();
+
+  const last = await loadLastView();
+  if(last){
+    viewYear = last.viewYear; viewMonth = last.viewMonth;
+    if(last.selectedDateStr) selectedDate = parseYmd(last.selectedDateStr);
+  }
+
+  renderTopMeta();
+  await renderGrid();
+  await renderAgenda();
+})();
+</script>
+</body>
+</html>
