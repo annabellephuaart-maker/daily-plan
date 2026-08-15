@@ -42,7 +42,8 @@
     margin:0 auto;
     min-height:100vh;
     background:var(--bg);
-    padding-bottom:calc(74px + var(--safe-bottom));
+    padding-top:calc(10px + env(safe-area-inset-top, 0px));
+    padding-bottom:calc(24px + var(--safe-bottom));
     overflow-x:hidden;
   }
   :focus-visible{outline:2px solid var(--training); outline-offset:2px;}
@@ -60,6 +61,23 @@
     display:flex; align-items:center; justify-content:center;
     color:var(--training); cursor:pointer;
   }
+  .more-wrap{position:relative;}
+  .more-menu{
+    display:none;
+    position:absolute; top:40px; right:0; z-index:40;
+    background:var(--surface2); border:1px solid var(--line); border-radius:12px;
+    padding:6px; min-width:168px;
+    box-shadow:0 8px 24px rgba(0,0,0,.4);
+  }
+  .more-menu.open{display:block;}
+  .more-item{
+    width:100%; display:flex; align-items:center; gap:10px;
+    background:none; border:none; border-radius:8px;
+    color:var(--ink); font-size:14px; font-family:var(--font); font-weight:500;
+    padding:10px 10px; cursor:pointer; text-align:left;
+  }
+  .more-item:active{background:var(--surface);}
+  .more-item svg{flex:0 0 auto; color:var(--training);}
 
   .weekday-row{
     display:grid; grid-template-columns:repeat(7,1fr);
@@ -215,6 +233,9 @@
   .row-kcal{
     flex:0 0 auto; font-family:var(--mono); font-size:12.5px; color:var(--ink-soft);
   }
+  .row-macros{
+    font-family:var(--mono); font-size:11px; color:var(--ink-faint); margin-top:2px;
+  }
   .empty-meal .row-title{color:var(--ink-faint); font-weight:400; font-style:italic;}
   .meal-suggestion{
     padding:0 12px 10px; font-size:12px; color:var(--ink-faint); line-height:1.45;
@@ -266,19 +287,29 @@
     font-size:11.5px; color:var(--ink-faint); font-style:italic; margin-top:8px;
   }
 
-  /* ---------- Bottom bar ---------- */
-  nav.tabbar{
-    position:fixed; left:50%; transform:translateX(-50%); bottom:0;
-    width:100%; max-width:480px;
-    background:rgba(28,28,30,.85);
-    backdrop-filter:blur(14px);
-    border-top:1px solid var(--line);
-    display:flex; align-items:center; justify-content:space-between;
-    padding:10px 16px calc(12px + var(--safe-bottom));
+  .ex-edit-row-food{margin-top:10px;}
+  .ex-edit-row-food .ex-name{
+    width:100%; box-sizing:border-box; margin-bottom:6px;
+    background:var(--surface2); border:1px solid var(--line); border-radius:9px;
+    color:var(--ink); padding:9px 10px; font-size:16px; font-family:var(--font);
   }
-  .today-pill{
-    background:var(--surface2); color:var(--ink); border:none;
-    padding:8px 18px; border-radius:20px; font-size:14px; font-weight:600; cursor:pointer;
+  .food-row-main{display:flex; gap:8px; align-items:center;}
+  .food-row-main .food-kcal{
+    flex:1; min-width:0; background:var(--surface2); border:1px solid var(--line); border-radius:9px;
+    color:var(--ink); padding:9px 10px; font-size:16px; font-family:var(--font);
+  }
+  .macro-toggle{
+    flex:0 0 auto; background:none; border:1px solid var(--line); border-radius:9px;
+    color:var(--ink-soft); font-size:12px; font-weight:600; padding:0 10px; height:38px; cursor:pointer;
+  }
+  .ex-edit-row-food .ex-remove{
+    flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:none;
+    background:var(--surface2); color:var(--note); font-size:16px; cursor:pointer;
+  }
+  .food-macros{display:flex; gap:8px; margin-top:8px;}
+  .food-macros input{
+    flex:1; min-width:0; background:var(--surface2); border:1px solid var(--line); border-radius:9px;
+    color:var(--ink); padding:9px 8px; font-size:14px; font-family:var(--font); box-sizing:border-box;
   }
 
   /* ---------- Settings modal ---------- */
@@ -310,6 +341,7 @@
     flex:1; min-width:0; background:var(--surface2); border:1px solid var(--line); border-radius:10px;
     color:var(--ink); padding:10px 12px; font-size:16px; font-family:var(--font); box-sizing:border-box;
   }
+  .plan-status{font-size:12.5px; color:var(--ink-soft); margin-bottom:10px; line-height:1.4;}
   .modal-actions{display:flex; gap:10px;}
   .modal-actions button{
     flex:1; padding:12px; border-radius:12px; border:none; font-size:15px; font-weight:600; cursor:pointer;
@@ -338,6 +370,21 @@
     margin-top:10px; width:100%; padding:10px; border-radius:10px; border:1px dashed var(--line);
     background:none; color:var(--training); font-size:14px; font-weight:600; cursor:pointer;
   }
+  .food-add-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .food-add-row .btn-add-ex{flex:1 1 100px; margin-top:10px;}
+  .btn-scan{
+    flex:1 1 100px; margin-top:10px; padding:10px; border-radius:10px; border:1px dashed var(--line);
+    background:none; color:var(--meal); font-size:14px; font-weight:600; cursor:pointer;
+  }
+  .btn-scan:disabled{opacity:.5; cursor:default;}
+  .btn-bank{
+    flex:1 1 100px; margin-top:10px; padding:10px; border-radius:10px; border:1px dashed var(--line);
+    background:none; color:var(--steps); font-size:14px; font-weight:600; cursor:pointer;
+  }
+  .scan-status{
+    font-size:12px; color:var(--ink-faint); margin-top:8px; min-height:14px; line-height:1.4;
+  }
+  .scan-status.err{color:var(--note);}
   .btn-reset{
     display:block; width:100%; margin-top:10px; padding:10px; border-radius:10px; border:none;
     background:none; color:var(--note); font-size:13px; cursor:pointer;
@@ -357,12 +404,32 @@
   <div class="topbar">
     <div class="agenda-head" id="agendaHead"></div>
     <div class="topbar-actions">
+      <input type="file" id="planUploadInput" accept=".json,application/json" style="display:none;">
+      <button class="iconbtn" id="todayBtn" title="Jump to today">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button class="iconbtn" id="expandBtn" title="Show full month">
         <svg id="expandIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </button>
-      <button class="iconbtn" id="settingsBtn" title="Plan start date">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
+      <div class="more-wrap">
+        <button class="iconbtn" id="moreBtn" title="More">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+        </button>
+        <div class="more-menu" id="moreMenu">
+          <button type="button" class="more-item" id="menuSettingsBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Settings
+          </button>
+          <button type="button" class="more-item" id="menuUploadBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            Upload plan
+          </button>
+          <button type="button" class="more-item" id="menuFoodBankBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Food bank
+          </button>
+        </div>
+      </div>
     </div>
   </div>
   <div class="weekday-row">
@@ -373,10 +440,6 @@
   <div class="summary-card" id="summaryCard"></div>
   <div class="agenda" id="agenda"></div>
 </div>
-
-<nav class="tabbar">
-  <button class="today-pill" id="todayBtn">Today</button>
-</nav>
 
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
@@ -394,6 +457,11 @@
     </div>
     <label for="goalDateInput">Goal date</label>
     <input type="date" id="goalDateInput">
+
+    <label style="margin-top:2px;">Training &amp; meal plan</label>
+    <div class="plan-status" id="planStatus">Using the default plan.</div>
+    <button type="button" class="btn-reset" id="resetPlanBtn" style="display:none;">Reset to default plan</button>
+
     <div class="modal-actions">
       <button class="btn-cancel" id="modalCancel">Cancel</button>
       <button class="btn-save" id="modalSave">Save</button>
@@ -425,12 +493,42 @@
     <h2 id="foodModalTitle">Edit meal</h2>
     <p>Log what you actually ate — remove an item with ×, or add more.</p>
     <div id="foodEditList"></div>
-    <button id="addFoodBtn" type="button" class="btn-add-ex">+ Add food</button>
+    <div class="food-add-row">
+      <button id="addFoodBtn" type="button" class="btn-add-ex">+ Add food</button>
+      <button id="scanFoodBtn" type="button" class="btn-scan">📷 Scan photo</button>
+      <button id="bankPickBtn" type="button" class="btn-bank">📚 Food bank</button>
+    </div>
+    <input type="file" id="foodScanInput" accept="image/*" style="display:none;">
+    <div class="scan-status" id="scanStatus"></div>
     <div class="modal-actions" style="margin-top:16px;">
       <button class="btn-cancel" id="foodModalCancel">Cancel</button>
       <button class="btn-save" id="foodModalSave">Save</button>
     </div>
     <button id="resetFoodBtn" type="button" class="btn-reset">Reset to plan default</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="foodBankModalOverlay">
+  <div class="modal" style="max-height:82vh; overflow-y:auto;">
+    <h2>Food Bank</h2>
+    <p>Your personal library of foods with macros — save them once, reuse them in any meal. (Room to connect a local food database, e.g. Singapore cuisine, later.)</p>
+    <div id="foodBankEditList"></div>
+    <button id="addBankFoodBtn" type="button" class="btn-add-ex">+ Add food to bank</button>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn-cancel" id="foodBankModalCancel">Cancel</button>
+      <button class="btn-save" id="foodBankModalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="foodBankPickerOverlay">
+  <div class="modal" style="max-height:82vh; overflow-y:auto;">
+    <h2>Add from Food Bank</h2>
+    <p>Tap an item to add it to this meal.</p>
+    <div class="group-card" id="foodBankPickerList"></div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn-cancel" id="foodBankPickerCancel" style="flex:1;">Close</button>
+    </div>
   </div>
 </div>
 
@@ -470,16 +568,51 @@ if (!window.storage) {
   };
 }
 
+/* ===================== ERROR RECOVERY =====================
+   If something ever throws during render (e.g. corrupted saved data),
+   show a visible way to recover instead of leaving a silent blank screen. */
+let recoveryShown = false;
+function showRecoveryBanner(){
+  if(recoveryShown) return;
+  recoveryShown = true;
+  const banner = document.createElement('div');
+  banner.id = 'recoveryBanner';
+  banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999;background:#FF453A;color:#fff;padding:10px 14px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:12.5px;line-height:1.4;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,.4);';
+  const span = document.createElement('span');
+  span.textContent = 'Something went wrong loading your data.';
+  const btn = document.createElement('button');
+  btn.textContent = 'Reset app data';
+  btn.style.cssText = 'background:#fff;color:#FF453A;border:none;border-radius:8px;padding:7px 10px;font-weight:700;font-size:12px;cursor:pointer;flex:0 0 auto;white-space:nowrap;';
+  btn.addEventListener('click', async ()=>{
+    if(!confirm('This clears all saved plan/progress data on this device and reloads the app. Continue?')) return;
+    try{
+      if(window.storage && window.storage.list){
+        const res = await window.storage.list('');
+        if(res && res.keys){ for(const k of res.keys){ await window.storage.delete(k); } }
+      }
+    }catch(e){}
+    try{
+      Object.keys(localStorage).filter(k=>k.startsWith('dailyplan:')).forEach(k=> localStorage.removeItem(k));
+    }catch(e){}
+    location.reload();
+  });
+  banner.appendChild(span);
+  banner.appendChild(btn);
+  document.body.prepend(banner);
+}
+window.addEventListener('error', ()=> showRecoveryBanner());
+window.addEventListener('unhandledrejection', ()=> showRecoveryBanner());
+
 /* ===================== DATA ===================== */
 const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
-const DAY_TYPES = {
+const DEFAULT_DAY_TYPES = {
   mon:'HIIT', tue:'Upper + Arms', wed:'Recovery', thu:'Legs',
   fri:'Active Recovery', sat:'Full Body', sun:'Walk / Rest'
 };
 const TYPE_COLOR = {mon:'#FF9F0A', tue:'#0A84FF', wed:'#8E8E93', thu:'#BF5AF2', fri:'#64D2FF', sat:'#FF375F', sun:'#32D74B'};
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-const MEALS = {
+const DEFAULT_MEALS = {
   mon:{breakfast:'Protein shake: 1 scoop whey + water + ½ banana.',
        lunch:'Supergreen salad: 100g chicken breast + 1 egg + 2 cups salad vegetables + 1 tsp dressing.',
        snack:'Matcha: 30g OATSIDE Barista Blend + 30g matcha mixture/hot water + ice, plus 1 small fruit.',
@@ -517,7 +650,7 @@ const CORE = [
   {name:'Plank', sets:'× 30–45 sec'}
 ];
 
-const EXERCISES = {
+const DEFAULT_EXERCISES = {
   tue:[
     {name:'Lat pulldown', sets:'3 × 10–12'},
     {name:'Chest press', sets:'3 × 10–12'},
@@ -546,7 +679,7 @@ const EXERCISES = {
   ]
 };
 
-const WEEKS = [
+const DEFAULT_WEEKS = [
   {n:1, theme:'Foundation', hiitRounds:6, hiitSession:'~30 min', wedWalk:'20–30 min', satCardio:'10 min',
    progression:'Use a comfortable starting weight. Finish most sets with ~2–3 reps left in reserve. Learn the movement and record your weights/reps.'},
   {n:2, theme:'Build', hiitRounds:7, hiitSession:'~35 min', wedWalk:'20–30 min', satCardio:'15 min',
@@ -562,9 +695,62 @@ const GOAL_COLOR = {steps:'#FF9F0A', calorie:'#32D74B', exercise:'#0A84FF'};
 const OVER_BUDGET_COLOR = '#FF453A';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 9 17 20 6"/></svg>';
 
+/* ===================== ACTIVE PLAN (mutable — can be replaced by an uploaded plan) ===================== */
+let DAY_TYPES = DEFAULT_DAY_TYPES;
+let MEALS = DEFAULT_MEALS;
+let EXERCISES = DEFAULT_EXERCISES;
+let WEEKS = DEFAULT_WEEKS;
+let usingCustomPlan = false;
+
+function mergePlan(uploaded){
+  uploaded = uploaded || {};
+  const dayTypes = {...DEFAULT_DAY_TYPES, ...(uploaded.dayTypes||{})};
+  const meals = {};
+  DAY_KEYS.forEach(k=>{ meals[k] = {...DEFAULT_MEALS[k], ...((uploaded.meals||{})[k]||{})}; });
+  const exercises = {...DEFAULT_EXERCISES, ...(uploaded.exercises||{})};
+  const weeks = (Array.isArray(uploaded.weeks) && uploaded.weeks.length) ? uploaded.weeks : DEFAULT_WEEKS;
+  return {dayTypes, meals, exercises, weeks};
+}
+
+function applyPlan(planObj){
+  if(planObj){
+    DAY_TYPES = planObj.dayTypes;
+    MEALS = planObj.meals;
+    EXERCISES = planObj.exercises;
+    WEEKS = planObj.weeks;
+    usingCustomPlan = true;
+  } else {
+    DAY_TYPES = DEFAULT_DAY_TYPES;
+    MEALS = DEFAULT_MEALS;
+    EXERCISES = DEFAULT_EXERCISES;
+    WEEKS = DEFAULT_WEEKS;
+    usingCustomPlan = false;
+  }
+}
+
+async function loadCustomPlan(){
+  try{
+    const res = await window.storage.get('customPlan');
+    if(res && res.value) return JSON.parse(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveCustomPlan(planObj){
+  try{
+    if(planObj) await window.storage.set('customPlan', JSON.stringify(planObj));
+    else await window.storage.delete('customPlan');
+  }catch(e){}
+}
+
 /* ===================== DATE HELPERS ===================== */
 function ymd(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
-function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function parseYmd(s){
+  if(typeof s !== 'string') return null;
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2])-1, Number(m[3]));
+  return isNaN(d.getTime()) ? null : d;
+}
 function startOfWeek(d){ const day=d.getDay(); const diff=(day+6)%7; return new Date(d.getFullYear(), d.getMonth(), d.getDate()-diff); }
 function sameDate(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
 
@@ -580,8 +766,9 @@ function caloriesFromSteps(steps, weightKg){
 }
 
 function dateToPlanDay(d){
+  if(!(d instanceof Date) || isNaN(d.getTime())) return null;
   const diff = Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate()) - new Date(planStart.getFullYear(),planStart.getMonth(),planStart.getDate())) / 86400000);
-  if(diff < 0) return null;
+  if(isNaN(diff) || diff < 0) return null;
   let weekIdx = Math.floor(diff/7);
   if(weekIdx > 3) weekIdx = 3;
   const dayKey = DAY_KEYS[(d.getDay()+6)%7]; // always the real calendar weekday (Mon=HIIT, Tue=Upper+Arms, etc.), independent of planStart's weekday
@@ -987,7 +1174,7 @@ function buildTabulateSection(currentChecks, eaten, exerciseBurned){
   }
 
   let goalHtml = '';
-  if(eaten > 0 && goalWeightMin && goalWeightMax && goalDate){
+  if(eaten > 0 && goalWeightMin && goalWeightMax && goalDate && parseYmd(goalDate)){
     const goalDateObj = parseYmd(goalDate);
     const daysToGoal = Math.round((goalDateObj - selectedDate) / 86400000);
     const goalDateLabel = goalDateObj.toLocaleDateString('en-US', {month:'short', day:'numeric'});
@@ -1199,11 +1386,14 @@ async function renderAgenda(){
           </button>
         </div>
         ${r.suggestion ? `<div class="meal-suggestion">${escapeHtml(r.suggestion)}</div>` : ''}
-        ${r.items.length ? r.items.map(it=>`
-          <div class="group-row food-item-row" style="cursor:default;">
-            <div class="row-body"><div class="row-title">${escapeHtml(it.name)}</div></div>
+        ${r.items.length ? r.items.map(it=>{
+          const hasMacros = !!(it.carbs || it.fat || it.protein);
+          const macroLine = hasMacros ? `<div class="row-macros">C ${it.carbs||0}g · F ${it.fat||0}g · P ${it.protein||0}g</div>` : '';
+          return `<div class="group-row food-item-row" style="cursor:default;">
+            <div class="row-body"><div class="row-title">${escapeHtml(it.name)}</div>${macroLine}</div>
             <div class="row-kcal">${it.kcal ? it.kcal.toLocaleString()+' kcal' : '—'}</div>
-          </div>`).join('') : `
+          </div>`;
+        }).join('') : `
           <div class="group-row food-item-row empty-meal" style="cursor:default;">
             <div class="row-body"><div class="row-title">No meals consumed</div></div>
           </div>`}
@@ -1322,15 +1512,53 @@ document.getElementById('expandBtn').addEventListener('click', async ()=>{
   await renderGrid();
 });
 
-document.getElementById('settingsBtn').addEventListener('click', ()=>{
+function updatePlanStatusUI(){
+  const statusEl = document.getElementById('planStatus');
+  const resetBtn = document.getElementById('resetPlanBtn');
+  if(usingCustomPlan){
+    statusEl.textContent = "Using your uploaded plan.";
+    resetBtn.style.display = 'block';
+  } else {
+    statusEl.textContent = "Using the default plan.";
+    resetBtn.style.display = 'none';
+  }
+}
+
+function openSettingsModal(){
   document.getElementById('startDateInput').value = ymd(planStart);
   document.getElementById('weightInput').value = bodyWeightKg;
   document.getElementById('budgetInput').value = calorieBudget;
   document.getElementById('goalWeightMinInput').value = goalWeightMin || '';
   document.getElementById('goalWeightMaxInput').value = goalWeightMax || '';
   document.getElementById('goalDateInput').value = goalDate || '';
+  updatePlanStatusUI();
   modalOverlay.classList.add('open');
+}
+
+/* ---------- more menu ---------- */
+const moreMenu = document.getElementById('moreMenu');
+document.getElementById('moreBtn').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  moreMenu.classList.toggle('open');
 });
+document.addEventListener('click', (e)=>{
+  if(moreMenu.classList.contains('open') && !e.target.closest('.more-wrap')){
+    moreMenu.classList.remove('open');
+  }
+});
+document.getElementById('menuSettingsBtn').addEventListener('click', ()=>{
+  moreMenu.classList.remove('open');
+  openSettingsModal();
+});
+document.getElementById('menuUploadBtn').addEventListener('click', ()=>{
+  moreMenu.classList.remove('open');
+  document.getElementById('planUploadInput').click();
+});
+document.getElementById('menuFoodBankBtn').addEventListener('click', ()=>{
+  moreMenu.classList.remove('open');
+  openFoodBankModal();
+});
+
 document.getElementById('modalCancel').addEventListener('click', ()=> modalOverlay.classList.remove('open'));
 modalOverlay.addEventListener('click', (e)=>{ if(e.target===modalOverlay) modalOverlay.classList.remove('open'); });
 document.getElementById('modalSave').addEventListener('click', async ()=>{
@@ -1359,6 +1587,35 @@ document.getElementById('modalSave').addEventListener('click', async ()=>{
   renderGrid();
   renderAgenda();
   modalOverlay.classList.remove('open');
+});
+
+/* ---------- upload / reset plan ---------- */
+const planUploadInput = document.getElementById('planUploadInput');
+
+planUploadInput.addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const merged = mergePlan(parsed);
+    applyPlan(merged);
+    await saveCustomPlan(merged);
+    updatePlanStatusUI();
+    await renderGrid();
+    await renderAgenda();
+  }catch(err){
+    alert("Couldn't read that file — make sure it's a valid plan JSON.");
+  }
+});
+
+document.getElementById('resetPlanBtn').addEventListener('click', async ()=>{
+  applyPlan(null);
+  await saveCustomPlan(null);
+  updatePlanStatusUI();
+  await renderGrid();
+  await renderAgenda();
 });
 
 /* ---------- training edit modal ---------- */
@@ -1452,16 +1709,37 @@ const foodEditList = document.getElementById('foodEditList');
 let editingFoodDateStr = null;
 let editingMealKey = null;
 
-function renderFoodEditRows(items){
-  foodEditList.innerHTML = items.map(it=>`
-    <div class="ex-edit-row" data-id="${it.id}">
-      <input class="ex-name" value="${escapeHtml(it.name)}" placeholder="Food name">
-      <input class="ex-sets" type="number" inputmode="numeric" value="${it.kcal||''}" placeholder="kcal">
+function buildFoodRowHtml(it){
+  const hasMacros = !!(it.carbs || it.fat || it.protein);
+  return `<div class="ex-edit-row-food" data-id="${it.id}">
+    <input class="ex-name" value="${escapeHtml(it.name||'')}" placeholder="Food name">
+    <div class="food-row-main">
+      <input class="food-kcal" type="number" inputmode="numeric" value="${it.kcal||''}" placeholder="kcal">
+      <button type="button" class="macro-toggle">${hasMacros ? '\u2212 macros' : '+ macros'}</button>
       <button type="button" class="ex-remove">×</button>
-    </div>`).join('');
-  foodEditList.querySelectorAll('.ex-remove').forEach(btn=>{
-    btn.addEventListener('click', ()=> btn.closest('.ex-edit-row').remove());
+    </div>
+    <div class="food-macros" style="display:${hasMacros ? 'flex' : 'none'};">
+      <input class="food-carbs" type="number" inputmode="decimal" value="${it.carbs||''}" placeholder="Carbs g">
+      <input class="food-fat" type="number" inputmode="decimal" value="${it.fat||''}" placeholder="Fat g">
+      <input class="food-protein" type="number" inputmode="decimal" value="${it.protein||''}" placeholder="Protein g">
+    </div>
+  </div>`;
+}
+
+function wireFoodRow(row){
+  row.querySelector('.ex-remove').addEventListener('click', ()=> row.remove());
+  const toggle = row.querySelector('.macro-toggle');
+  const macros = row.querySelector('.food-macros');
+  toggle.addEventListener('click', ()=>{
+    const showing = macros.style.display !== 'none';
+    macros.style.display = showing ? 'none' : 'flex';
+    toggle.textContent = showing ? '+ macros' : '\u2212 macros';
   });
+}
+
+function renderFoodEditRows(items){
+  foodEditList.innerHTML = items.map(it=>buildFoodRowHtml(it)).join('');
+  foodEditList.querySelectorAll('.ex-edit-row-food').forEach(wireFoodRow);
 }
 
 async function openFoodModal(dateStr, mealKey, mealTitle){
@@ -1473,19 +1751,95 @@ async function openFoodModal(dateStr, mealKey, mealTitle){
   const override = await loadMealOverride(dateStr);
   const items = seedMealItems(override, mealKey, defaultDesc);
   renderFoodEditRows(items);
+  document.getElementById('scanStatus').textContent = '';
   foodModalOverlay.classList.add('open');
 }
 
-document.getElementById('addFoodBtn').addEventListener('click', ()=>{
-  const row = document.createElement('div');
-  row.className = 'ex-edit-row';
-  row.dataset.id = 'new'+Date.now()+Math.floor(Math.random()*1000);
-  row.innerHTML = `<input class="ex-name" placeholder="Food name">
-    <input class="ex-sets" type="number" inputmode="numeric" placeholder="kcal">
-    <button type="button" class="ex-remove">×</button>`;
-  row.querySelector('.ex-remove').addEventListener('click', ()=> row.remove());
+function addFoodRow(name, kcal, carbs, fat, protein){
+  const id = 'new'+Date.now()+Math.floor(Math.random()*1000);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = buildFoodRowHtml({id, name, kcal, carbs, fat, protein});
+  const row = wrap.firstElementChild;
+  wireFoodRow(row);
   foodEditList.appendChild(row);
+  return row;
+}
+
+document.getElementById('addFoodBtn').addEventListener('click', ()=>{
+  const row = addFoodRow('', '', '', '', '');
   row.querySelector('.ex-name').focus();
+});
+
+function fileToBase64(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=> resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function scanFoodImage(base64, mediaType){
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 400,
+      messages: [{
+        role: 'user',
+        content: [
+          {type: 'image', source: {type: 'base64', media_type: mediaType, data: base64}},
+          {type: 'text', text: 'Identify the food/dish in this photo and estimate calories and macros (carbs, fat, protein in grams) for the visible portion. If there are multiple distinct items, list them as separate entries. Respond with ONLY raw JSON (no markdown fences, no preamble), matching this shape exactly: {"items":[{"name":"short food name","kcal":number,"carbs":number,"fat":number,"protein":number}]}. Use 0 for any macro you cannot estimate. If nothing edible is identifiable, respond {"items":[]}.'}
+        ]
+      }]
+    })
+  });
+  if(!resp.ok) throw new Error('Request failed');
+  const data = await resp.json();
+  const textBlock = (data.content||[]).find(b=>b.type==='text');
+  if(!textBlock) throw new Error('No response');
+  const cleaned = textBlock.text.replace(/```json|```/g,'').trim();
+  const parsed = JSON.parse(cleaned);
+  if(!parsed.items || !Array.isArray(parsed.items)) throw new Error('Unexpected response');
+  return parsed.items.map(it=>({
+    name: (it.name || 'Scanned food').toString().slice(0,80),
+    kcal: Math.max(0, Math.round(Number(it.kcal))||0),
+    carbs: Math.max(0, Math.round(Number(it.carbs))||0),
+    fat: Math.max(0, Math.round(Number(it.fat))||0),
+    protein: Math.max(0, Math.round(Number(it.protein))||0)
+  }));
+}
+
+const scanStatusEl = document.getElementById('scanStatus');
+document.getElementById('scanFoodBtn').addEventListener('click', ()=>{
+  document.getElementById('foodScanInput').click();
+});
+document.getElementById('foodScanInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  const scanBtn = document.getElementById('scanFoodBtn');
+  scanBtn.disabled = true;
+  scanStatusEl.className = 'scan-status';
+  scanStatusEl.textContent = 'Scanning photo…';
+  try{
+    const base64 = await fileToBase64(file);
+    const mediaType = file.type || 'image/jpeg';
+    const items = await scanFoodImage(base64, mediaType);
+    if(items.length === 0){
+      scanStatusEl.className = 'scan-status err';
+      scanStatusEl.textContent = "Couldn't identify food in that photo — try again or add it manually.";
+    } else {
+      items.forEach(it=> addFoodRow(it.name, it.kcal, it.carbs, it.fat, it.protein));
+      scanStatusEl.className = 'scan-status';
+      scanStatusEl.textContent = `Added ${items.length} item${items.length===1?'':'s'} from the photo — check the estimate and adjust if needed.`;
+    }
+  }catch(err){
+    scanStatusEl.className = 'scan-status err';
+    scanStatusEl.textContent = "Couldn't scan that photo — try again or add it manually.";
+  }
+  scanBtn.disabled = false;
 });
 
 document.getElementById('foodModalCancel').addEventListener('click', ()=> foodModalOverlay.classList.remove('open'));
@@ -1499,10 +1853,13 @@ async function refreshAfterFoodEdit(){
 }
 
 document.getElementById('foodModalSave').addEventListener('click', async ()=>{
-  const items = Array.from(foodEditList.querySelectorAll('.ex-edit-row')).map(row=>({
+  const items = Array.from(foodEditList.querySelectorAll('.ex-edit-row-food')).map(row=>({
     id: row.dataset.id,
     name: row.querySelector('.ex-name').value.trim(),
-    kcal: Math.max(0, parseInt(row.querySelector('.ex-sets').value)||0)
+    kcal: Math.max(0, parseInt(row.querySelector('.food-kcal').value)||0),
+    carbs: Math.max(0, parseFloat(row.querySelector('.food-carbs').value)||0),
+    fat: Math.max(0, parseFloat(row.querySelector('.food-fat').value)||0),
+    protein: Math.max(0, parseFloat(row.querySelector('.food-protein').value)||0)
   })).filter(it=>it.name);
   const override = (await loadMealOverride(editingFoodDateStr)) || {};
   override[editingMealKey] = items;
@@ -1517,8 +1874,86 @@ document.getElementById('resetFoodBtn').addEventListener('click', async ()=>{
   await refreshAfterFoodEdit();
 });
 
+/* ---------- food bank (personal food library) ---------- */
+async function loadFoodBank(){
+  try{
+    const res = await window.storage.get('foodBank');
+    if(res && res.value) return JSON.parse(res.value);
+  }catch(e){}
+  return [];
+}
+async function saveFoodBankData(items){
+  try{ await window.storage.set('foodBank', JSON.stringify(items)); }catch(e){}
+}
+
+const foodBankModalOverlay = document.getElementById('foodBankModalOverlay');
+const foodBankEditList = document.getElementById('foodBankEditList');
+
+async function openFoodBankModal(){
+  const items = await loadFoodBank();
+  foodBankEditList.innerHTML = items.map(it=>buildFoodRowHtml(it)).join('');
+  foodBankEditList.querySelectorAll('.ex-edit-row-food').forEach(wireFoodRow);
+  foodBankModalOverlay.classList.add('open');
+}
+
+document.getElementById('addBankFoodBtn').addEventListener('click', ()=>{
+  const id = 'bank'+Date.now()+Math.floor(Math.random()*1000);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = buildFoodRowHtml({id, name:'', kcal:'', carbs:'', fat:'', protein:''});
+  const row = wrap.firstElementChild;
+  wireFoodRow(row);
+  foodBankEditList.appendChild(row);
+  row.querySelector('.ex-name').focus();
+});
+
+document.getElementById('foodBankModalCancel').addEventListener('click', ()=> foodBankModalOverlay.classList.remove('open'));
+foodBankModalOverlay.addEventListener('click', (e)=>{ if(e.target===foodBankModalOverlay) foodBankModalOverlay.classList.remove('open'); });
+
+document.getElementById('foodBankModalSave').addEventListener('click', async ()=>{
+  const items = Array.from(foodBankEditList.querySelectorAll('.ex-edit-row-food')).map(row=>({
+    id: row.dataset.id,
+    name: row.querySelector('.ex-name').value.trim(),
+    kcal: Math.max(0, parseInt(row.querySelector('.food-kcal').value)||0),
+    carbs: Math.max(0, parseFloat(row.querySelector('.food-carbs').value)||0),
+    fat: Math.max(0, parseFloat(row.querySelector('.food-fat').value)||0),
+    protein: Math.max(0, parseFloat(row.querySelector('.food-protein').value)||0)
+  })).filter(it=>it.name);
+  await saveFoodBankData(items);
+  foodBankModalOverlay.classList.remove('open');
+});
+
+/* ---------- pick from food bank into the meal being edited ---------- */
+const foodBankPickerOverlay = document.getElementById('foodBankPickerOverlay');
+const foodBankPickerList = document.getElementById('foodBankPickerList');
+
+document.getElementById('bankPickBtn').addEventListener('click', async ()=>{
+  const items = await loadFoodBank();
+  if(items.length === 0){
+    foodBankPickerList.innerHTML = `<div class="empty-note" style="padding:20px 4px;">No foods saved yet — add some via the Food Bank icon (📚) in the top bar.</div>`;
+  } else {
+    foodBankPickerList.innerHTML = items.map(it=>{
+      const macroLine = (it.carbs||it.fat||it.protein) ? `<div class="row-macros">C ${it.carbs||0}g · F ${it.fat||0}g · P ${it.protein||0}g</div>` : '';
+      return `<div class="group-row" data-id="${it.id}">
+        <div class="row-body"><div class="row-title">${escapeHtml(it.name)}</div>${macroLine}</div>
+        <div class="row-kcal">${(it.kcal||0).toLocaleString()} kcal</div>
+      </div>`;
+    }).join('');
+    foodBankPickerList.querySelectorAll('.group-row').forEach(row=>{
+      row.addEventListener('click', ()=>{
+        const item = items.find(x=>x.id===row.dataset.id);
+        if(item) addFoodRow(item.name, item.kcal, item.carbs, item.fat, item.protein);
+        foodBankPickerOverlay.classList.remove('open');
+      });
+    });
+  }
+  foodBankPickerOverlay.classList.add('open');
+});
+document.getElementById('foodBankPickerCancel').addEventListener('click', ()=> foodBankPickerOverlay.classList.remove('open'));
+foodBankPickerOverlay.addEventListener('click', (e)=>{ if(e.target===foodBankPickerOverlay) foodBankPickerOverlay.classList.remove('open'); });
+
 /* ===================== INIT ===================== */
 (async function init(){
+  try{
   const savedStart = await loadPlanStart();
   if(savedStart) planStart = savedStart;
   else await savePlanStart(planStart);
@@ -1538,6 +1973,9 @@ document.getElementById('resetFoodBtn').addEventListener('click', async ()=>{
     goalDate = savedGoal.date || null;
   }
 
+  const savedPlan = await loadCustomPlan();
+  if(savedPlan) applyPlan(mergePlan(savedPlan));
+
   const savedExpanded = await loadCalendarExpanded();
   if(savedExpanded !== null) calendarExpanded = savedExpanded;
   else await saveCalendarExpanded(calendarExpanded);
@@ -1546,12 +1984,19 @@ document.getElementById('resetFoodBtn').addEventListener('click', async ()=>{
   const last = await loadLastView();
   if(last){
     viewYear = last.viewYear; viewMonth = last.viewMonth;
-    if(last.selectedDateStr) selectedDate = parseYmd(last.selectedDateStr);
+    if(last.selectedDateStr){
+      const parsed = parseYmd(last.selectedDateStr);
+      if(parsed) selectedDate = parsed;
+    }
   }
 
   renderTopMeta();
   await renderGrid();
   await renderAgenda();
+  } catch(err){
+    console.error('Init failed:', err);
+    showRecoveryBanner();
+  }
 })();
 </script>
 </body>
