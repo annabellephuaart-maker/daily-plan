@@ -609,6 +609,46 @@ function showRecoveryBanner(){
 window.addEventListener('error', ()=> showRecoveryBanner());
 window.addEventListener('unhandledrejection', ()=> showRecoveryBanner());
 
+/* ===================== UPDATE CHECK =====================
+   Home-screen web apps can keep showing whatever was already loaded,
+   even after a newer version has been deployed (especially if just
+   resumed from the background rather than fully closed). This does a
+   cache-busting check against the live deployed file and prompts a
+   one-tap reload if a newer build is found. */
+const APP_BUILD = '2026-08-16-02';
+let updateShown = false;
+function showUpdateBanner(){
+  if(updateShown) return;
+  updateShown = true;
+  const banner = document.createElement('div');
+  banner.id = 'updateBanner';
+  banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:998;background:#0A84FF;color:#fff;padding:10px 14px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:12.5px;line-height:1.4;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,.4);';
+  const span = document.createElement('span');
+  span.textContent = 'A newer version of this app is available.';
+  const btn = document.createElement('button');
+  btn.textContent = 'Reload';
+  btn.style.cssText = 'background:#fff;color:#0A84FF;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;flex:0 0 auto;white-space:nowrap;';
+  btn.addEventListener('click', ()=> location.reload());
+  banner.appendChild(span);
+  banner.appendChild(btn);
+  document.body.prepend(banner);
+}
+async function checkForUpdate(){
+  try{
+    const res = await fetch(location.href, {cache:'no-store'});
+    if(!res.ok) return;
+    const text = await res.text();
+    const match = text.match(/const APP_BUILD = '([^']+)'/);
+    if(match && match[1] && match[1] !== APP_BUILD){
+      showUpdateBanner();
+    }
+  }catch(e){}
+}
+// Check on load, whenever the app is resumed from the background, and periodically while open.
+window.addEventListener('load', checkForUpdate);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checkForUpdate(); });
+setInterval(checkForUpdate, 5*60*1000);
+
 /* ===================== DATA ===================== */
 const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
 const DEFAULT_DAY_TYPES = {
@@ -1096,7 +1136,7 @@ function buildActivityPlanHtml(targetKcal, weightKg, introText){
   const base = { walkSteps: 2500, ropeMinEach: 5, coreMin: 10 };
   const baseKcal = {
     walk: base.walkSteps * kcalPerStep,
-    rope: kcalPerMin(11) * base.ropeMinEach * 2,
+    rope: kcalPerMin(5) * base.ropeMinEach * 2,
     core: kcalPerMin(4) * base.coreMin
   };
   const baseTotal = baseKcal.walk + baseKcal.rope + baseKcal.core;
@@ -1108,7 +1148,7 @@ function buildActivityPlanHtml(targetKcal, weightKg, introText){
 
   const items = [
     {time:'Morning', name:'Walk', detail:`~${walkSteps.toLocaleString()} steps (~${Math.round(walkSteps/100)} min)`, kcal: Math.round(walkSteps * kcalPerStep)},
-    {time:'Morning & night', name:'Jump rope', detail:`${ropeMinEach} min × 2 sessions`, kcal: Math.round(kcalPerMin(11) * ropeMinEach) * 2},
+    {time:'Morning & night', name:'Jump rope', detail:`${ropeMinEach} min × 2 sessions`, kcal: Math.round(kcalPerMin(5) * ropeMinEach) * 2},
     {time:'Anytime', name:'Core workout', detail:`${coreMin} min (planks, leg raises, etc.)`, kcal: Math.round(kcalPerMin(4) * coreMin)}
   ];
   const totalKcal = items.reduce((s,it)=> s+it.kcal, 0);
