@@ -279,10 +279,14 @@
     font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin-bottom:8px;
   }
   .tabulate-closegap .opt{
-    font-size:13px; color:var(--ink); padding:6px 0; border-top:1px solid var(--line);
+    font-size:13px; color:var(--ink); padding:7px 0; border-top:1px solid var(--line); line-height:1.5;
   }
   .tabulate-closegap .opt:first-of-type{border-top:none;}
   .tabulate-closegap .opt span{color:var(--ink-faint); font-family:var(--mono); font-size:12px;}
+  .tabulate-closegap .opt-time{
+    display:block; font-family:var(--mono); font-size:10px; letter-spacing:.05em; text-transform:uppercase;
+    color:var(--steps); margin-bottom:1px;
+  }
   .tabulate-closegap .note{
     font-size:11.5px; color:var(--ink-faint); font-style:italic; margin-top:8px;
   }
@@ -450,6 +454,8 @@
     <input type="number" id="weightInput" min="30" max="200" step="0.1">
     <label for="budgetInput">Daily calorie budget (kcal)</label>
     <input type="number" id="budgetInput" min="800" max="4000" step="10">
+    <label for="bmrInput">Resting calories / BMR (kcal per day) — your body's baseline burn at rest, before activity</label>
+    <input type="number" id="bmrInput" min="800" max="3000" step="10">
     <label>Goal weight range (kg) — used to check if you're on track</label>
     <div class="goal-weight-row">
       <input type="number" id="goalWeightMinInput" placeholder="Min e.g. 57.5" step="0.1">
@@ -757,6 +763,7 @@ function sameDate(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()
 let planStart = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
 let bodyWeightKg = 59;
 let calorieBudget = 1250;
+let bmrKcal = 1200;
 let goalWeightMin = null;
 let goalWeightMax = null;
 let goalDate = null;
@@ -935,6 +942,16 @@ async function loadCalorieBudget(){
 async function saveCalorieBudget(kcal){
   try{ await window.storage.set('calorieBudget', String(kcal)); }catch(e){}
 }
+async function loadBmr(){
+  try{
+    const res = await window.storage.get('bmrKcal');
+    if(res && res.value) return parseFloat(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveBmr(kcal){
+  try{ await window.storage.set('bmrKcal', String(kcal)); }catch(e){}
+}
 async function loadGoal(){
   try{
     const res = await window.storage.get('goal');
@@ -1070,18 +1087,37 @@ async function renderSummaryCard(dateStr, checks, eaten, exerciseBurned){
 
 const KCAL_PER_KG = 7700;
 
-function estimateActivityOptions(gapKcal, weightKg){
-  const activities = [
-    {name:'jump rope', met:11},
-    {name:'bodyweight circuit (squats, burpees, etc.)', met:8},
-    {name:'brisk walk', met:4.3}
+function buildActivityPlanHtml(targetKcal, weightKg, introText){
+  targetKcal = Math.min(targetKcal, 500);
+  const kcalPerStep = weightKg * 0.0005;
+  const kcalPerMin = met => met * 3.5 * weightKg / 200;
+
+  // baseline "quick movement mix" at scale = 1
+  const base = { walkSteps: 2500, ropeMinEach: 5, coreMin: 10 };
+  const baseKcal = {
+    walk: base.walkSteps * kcalPerStep,
+    rope: kcalPerMin(11) * base.ropeMinEach * 2,
+    core: kcalPerMin(4) * base.coreMin
+  };
+  const baseTotal = baseKcal.walk + baseKcal.rope + baseKcal.core;
+  const scale = Math.max(0.4, Math.min(3, targetKcal / baseTotal));
+
+  const walkSteps = Math.max(500, Math.round(base.walkSteps * scale / 500) * 500);
+  const ropeMinEach = Math.max(2, Math.round(base.ropeMinEach * scale));
+  const coreMin = Math.max(5, Math.round(base.coreMin * scale));
+
+  const items = [
+    {time:'Morning', name:'Walk', detail:`~${walkSteps.toLocaleString()} steps (~${Math.round(walkSteps/100)} min)`, kcal: Math.round(walkSteps * kcalPerStep)},
+    {time:'Morning & night', name:'Jump rope', detail:`${ropeMinEach} min × 2 sessions`, kcal: Math.round(kcalPerMin(11) * ropeMinEach) * 2},
+    {time:'Anytime', name:'Core workout', detail:`${coreMin} min (planks, leg raises, etc.)`, kcal: Math.round(kcalPerMin(4) * coreMin)}
   ];
-  return activities.map(a=>{
-    const kcalPerMin = a.met * 3.5 * weightKg / 200;
-    const minutes = Math.max(1, Math.round(gapKcal / kcalPerMin));
-    const actualKcal = Math.round(minutes * kcalPerMin);
-    return {name:a.name, minutes, kcal:actualKcal};
-  });
+  const totalKcal = items.reduce((s,it)=> s+it.kcal, 0);
+
+  return `<div class="tabulate-closegap">
+    <div class="t">${introText}</div>
+    ${items.map(it=>`<div class="opt"><span class="opt-time">${it.time}</span>${it.name} — ${it.detail} <span>(~${it.kcal} kcal)</span></div>`).join('')}
+    <div class="note">~${totalKcal.toLocaleString()} kcal total — mix and match, no need to do all of it.</div>
+  </div>`;
 }
 
 function buildTabulateSection(currentChecks, eaten, exerciseBurned){
@@ -1094,6 +1130,7 @@ function buildTabulateSection(currentChecks, eaten, exerciseBurned){
   const stepsBurned = caloriesFromSteps(stepsTotal, bodyWeightKg);
   const totalBurned = stepsBurned + (exerciseBurned||0);
   const deficit = Math.round((calorieBudget - eaten) + totalBurned);
+  const actualTotalBurn = Math.round(bmrKcal + totalBurned);
 
   let headline;
   const PROJECTION_DAYS = 7;
@@ -1139,23 +1176,25 @@ function buildTabulateSection(currentChecks, eaten, exerciseBurned){
 
   let closeGapHtml = '';
   const DEFICIT_FLOOR = 200;
+  const STRETCH_CEILING = 500;
   if(eaten >= 500){
-    let gap, introLine;
     if(deficit < DEFICIT_FLOOR){
-      gap = DEFICIT_FLOOR - deficit;
-      introLine = deficit <= 0
-        ? `You're in a ${Math.abs(deficit).toLocaleString()} kcal surplus — burn this off if you want to:`
-        : `${gap.toLocaleString()} kcal short of the ${DEFICIT_FLOOR} kcal mark — any of these would close it:`;
+      const gap = DEFICIT_FLOOR - deficit;
+      const introLine = deficit <= 0
+        ? `You're in a ${Math.abs(deficit).toLocaleString()} kcal surplus — spread through the day if you want to close it:`
+        : `${gap.toLocaleString()} kcal short of the ${DEFICIT_FLOOR} kcal mark — spread through the day:`;
+      closeGapHtml = buildActivityPlanHtml(gap, bodyWeightKg, introLine);
     } else {
-      gap = 50;
-      introLine = `Already past your target — an optional bonus burn if you feel like more:`;
+      const extraToStretch = STRETCH_CEILING - deficit;
+      if(extraToStretch > 0){
+        const introLine = `You're already at a ${deficit.toLocaleString()} kcal deficit — here's what would get you to a ${STRETCH_CEILING} kcal stretch goal (about ${extraToStretch.toLocaleString()} more):`;
+        closeGapHtml = buildActivityPlanHtml(extraToStretch, bodyWeightKg, introLine);
+      } else {
+        closeGapHtml = `<div class="tabulate-closegap">
+          <div class="s">You're already at a ${deficit.toLocaleString()} kcal deficit today — past the ${STRETCH_CEILING} kcal stretch goal. Nothing more needed.</div>
+        </div>`;
+      }
     }
-    const options = estimateActivityOptions(gap, bodyWeightKg);
-    closeGapHtml = `<div class="tabulate-closegap">
-      <div class="t">${introLine}</div>
-      ${options.map(o=>`<div class="opt">${o.minutes} min ${o.name} <span>(~${o.kcal} kcal)</span></div>`).join('')}
-      <div class="note">No pressure — tomorrow's a fresh shot at it too.</div>
-    </div>`;
   }
 
   let rating, ratingClass;
@@ -1202,7 +1241,8 @@ function buildTabulateSection(currentChecks, eaten, exerciseBurned){
     <div class="tabulate-headline">${headline}</div>
     <div class="tabulate-stats">
       <div class="tabulate-line">${eaten.toLocaleString()} calories consumed</div>
-      <div class="tabulate-line">${totalBurned.toLocaleString()} calories burned</div>
+      <div class="tabulate-line">${totalBurned.toLocaleString()} kcal burned from activity</div>
+      <div class="tabulate-line">${actualTotalBurn.toLocaleString()} kcal total burned today (incl. ~${bmrKcal.toLocaleString()} resting)</div>
       <div class="tabulate-line" style="margin-top:8px;">${deficitNote}</div>
       ${burnedNote ? `<div class="tabulate-line">${burnedNote}</div>` : ''}
       ${eatenNote ? `<div class="tabulate-line">${eatenNote}</div>` : ''}
@@ -1528,6 +1568,7 @@ function openSettingsModal(){
   document.getElementById('startDateInput').value = ymd(planStart);
   document.getElementById('weightInput').value = bodyWeightKg;
   document.getElementById('budgetInput').value = calorieBudget;
+  document.getElementById('bmrInput').value = bmrKcal;
   document.getElementById('goalWeightMinInput').value = goalWeightMin || '';
   document.getElementById('goalWeightMaxInput').value = goalWeightMax || '';
   document.getElementById('goalDateInput').value = goalDate || '';
@@ -1576,6 +1617,11 @@ document.getElementById('modalSave').addEventListener('click', async ()=>{
   if(bVal && bVal > 0){
     calorieBudget = bVal;
     await saveCalorieBudget(calorieBudget);
+  }
+  const bmrVal = parseFloat(document.getElementById('bmrInput').value);
+  if(bmrVal && bmrVal > 0){
+    bmrKcal = bmrVal;
+    await saveBmr(bmrKcal);
   }
   const gMinVal = parseFloat(document.getElementById('goalWeightMinInput').value);
   const gMaxVal = parseFloat(document.getElementById('goalWeightMaxInput').value);
@@ -1965,6 +2011,10 @@ foodBankPickerOverlay.addEventListener('click', (e)=>{ if(e.target===foodBankPic
   const savedBudget = await loadCalorieBudget();
   if(savedBudget) calorieBudget = savedBudget;
   else await saveCalorieBudget(calorieBudget);
+
+  const savedBmr = await loadBmr();
+  if(savedBmr) bmrKcal = savedBmr;
+  else await saveBmr(bmrKcal);
 
   const savedGoal = await loadGoal();
   if(savedGoal){
