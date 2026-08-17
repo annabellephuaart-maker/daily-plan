@@ -149,6 +149,14 @@
   .sum-bar{height:4px; border-radius:2px; background:rgba(255,255,255,.08); overflow:hidden;}
   .sum-fill{height:100%; border-radius:2px; transition:width .15s ease;}
 
+  .nutrients-card{
+    background:var(--surface);
+    border-radius:14px;
+    margin:0 14px 14px;
+    padding:14px 12px 12px;
+    display:flex; gap:8px;
+  }
+
   .agenda{padding:6px 14px 20px;}
   .agenda-row{
     display:flex; align-items:stretch; gap:10px;
@@ -370,6 +378,29 @@
     flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:none;
     background:var(--surface2); color:var(--note); font-size:16px; cursor:pointer;
   }
+  .ex-edit-row-exercise{
+    margin-top:10px; padding:10px; background:var(--surface2); border-radius:10px;
+  }
+  .ex-edit-row-exercise .ex-select{
+    width:100%; box-sizing:border-box; background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    color:var(--ink); padding:9px 10px; font-size:16px; font-family:var(--font); margin-bottom:8px;
+  }
+  .ex-edit-row-exercise .ex-custom-name{
+    width:100%; box-sizing:border-box; background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    color:var(--ink); padding:9px 10px; font-size:16px; font-family:var(--font); margin-bottom:8px;
+  }
+  .ex-sub-row2{display:flex; gap:6px; align-items:center;}
+  .ex-sub-row2 input{
+    flex:1; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    color:var(--ink); padding:9px 6px; font-size:15px; font-family:var(--font); text-align:center; box-sizing:border-box;
+  }
+  .ex-sub-row2 .ex-remove{
+    flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:none;
+    background:var(--bg); color:var(--note); font-size:16px; cursor:pointer;
+  }
+  .ex-kcal-preview{
+    margin-top:7px; font-family:var(--mono); font-size:12px; color:var(--meal); text-align:right;
+  }
   .btn-add-ex{
     margin-top:10px; width:100%; padding:10px; border-radius:10px; border:1px dashed var(--line);
     background:none; color:var(--training); font-size:14px; font-weight:600; cursor:pointer;
@@ -442,6 +473,7 @@
   <div class="grid" id="grid"></div>
 
   <div class="summary-card" id="summaryCard"></div>
+  <div class="nutrients-card" id="nutrientsCard"></div>
   <div class="agenda" id="agenda"></div>
 </div>
 
@@ -456,6 +488,21 @@
     <input type="number" id="budgetInput" min="800" max="4000" step="10">
     <label for="bmrInput">Resting calories / BMR (kcal per day) — your body's baseline burn at rest, before activity</label>
     <input type="number" id="bmrInput" min="800" max="3000" step="10">
+    <label>Protein range (g)</label>
+    <div class="goal-weight-row">
+      <input type="number" id="proteinMinInput" placeholder="Min e.g. 80" step="1">
+      <input type="number" id="proteinMaxInput" placeholder="Max e.g. 100" step="1">
+    </div>
+    <label>Fat range (g)</label>
+    <div class="goal-weight-row">
+      <input type="number" id="fatMinInput" placeholder="Min e.g. 35" step="1">
+      <input type="number" id="fatMaxInput" placeholder="Max e.g. 55" step="1">
+    </div>
+    <label>Carbs range (g)</label>
+    <div class="goal-weight-row">
+      <input type="number" id="carbsMinInput" placeholder="Min e.g. 100" step="1">
+      <input type="number" id="carbsMaxInput" placeholder="Max e.g. 150" step="1">
+    </div>
     <label>Goal weight range (kg) — used to check if you're on track</label>
     <div class="goal-weight-row">
       <input type="number" id="goalWeightMinInput" placeholder="Min e.g. 57.5" step="0.1">
@@ -478,12 +525,12 @@
 <div class="modal-overlay" id="trainingModalOverlay">
   <div class="modal" style="max-height:82vh; overflow-y:auto;">
     <h2>Edit today's training</h2>
-    <p>Switch the workout group or edit the exercise list — this only changes this one day.</p>
+    <p>Pick each exercise, enter weight/reps/sets, and calorie burn is calculated automatically from your body weight. Switch the workout group or edit the list — this only changes this one day.</p>
     <select id="groupSelect"></select>
     <div id="exerciseEditList" style="margin-top:12px;"></div>
     <button id="addExerciseBtn" type="button" class="btn-add-ex">+ Add exercise</button>
     <div class="workout-kcal-field">
-      <label for="workoutKcalInput">Estimated calories burned (e.g. from Apple Watch)</label>
+      <label for="workoutKcalInput">Override total (e.g. from Apple Watch) — leave blank to use the auto-calculated total above</label>
       <input type="number" inputmode="numeric" id="workoutKcalInput" placeholder="kcal">
     </div>
     <div class="modal-actions" style="margin-top:16px;">
@@ -725,6 +772,67 @@ const DEFAULT_EXERCISES = {
   ]
 };
 
+/* ===================== EXERCISE LIBRARY =====================
+   MET values are approximate, calibrated toward machine/free-weight
+   resistance training at a controlled, non-explosive tempo. Larger
+   compound/multi-joint movements are rated higher than small isolation
+   movements. These are editable here if you get real measured data
+   (e.g. from a watch) for a specific exercise, the same way jump rope
+   was recalibrated from real numbers. */
+const EXERCISE_LIBRARY = [
+  {name:'Goblet squat', met:5.5},
+  {name:'Dumbbell squat', met:5.5},
+  {name:'Barbell squat', met:6.0},
+  {name:'Dumbbell Romanian deadlift', met:5.0},
+  {name:'Barbell deadlift', met:6.0},
+  {name:'Bulgarian split squat', met:5.0},
+  {name:'Leg press', met:4.5},
+  {name:'Leg curl', met:3.5},
+  {name:'Leg extension', met:3.5},
+  {name:'Hip abduction', met:3.3},
+  {name:'Hip abduction (outer)', met:3.3},
+  {name:'Hip adduction', met:3.3},
+  {name:'Calf raise', met:3.3},
+  {name:'Lat pulldown', met:4.5},
+  {name:'Seated row', met:4.5},
+  {name:'Chest press', met:4.5},
+  {name:'Dumbbell chest press', met:4.5},
+  {name:'Dumbbell shoulder press', met:4.3},
+  {name:'Shoulder press machine', met:4.3},
+  {name:'Dumbbell lateral raise', met:3.3},
+  {name:'Lateral raise', met:3.3},
+  {name:'Tricep pushdown', met:3.3},
+  {name:'Tricep extension', met:3.3},
+  {name:'Dumbbell bicep curl', met:3.3},
+  {name:'Bicep curl', met:3.3},
+  {name:'Plank', met:3.0},
+  {name:'Reverse crunch', met:3.5},
+  {name:'Leg raise', met:3.5},
+  {name:'Dead bug', met:3.0},
+  {name:'Other (custom)', met:4.0}
+];
+
+function computeExerciseKcal(met, weightKg, reps, sets, bodyWeightKg){
+  reps = Math.max(0, reps||0);
+  sets = Math.max(0, sets||0);
+  weightKg = Math.max(0, weightKg||0);
+  if(reps===0 || sets===0) return 0;
+  const secondsPerRep = 3.5; // controlled tempo estimate
+  const minutesPerSet = (reps * secondsPerRep) / 60;
+  // heavier relative load (vs body weight) nudges effective intensity up modestly
+  const loadFactor = Math.max(0.8, Math.min(1.8, 0.8 + (weightKg / Math.max(1, bodyWeightKg)) * 0.6));
+  const effectiveMet = met * loadFactor;
+  const kcalPerSet = effectiveMet * 3.5 * bodyWeightKg / 200 * minutesPerSet;
+  return Math.round(kcalPerSet * sets);
+}
+function formatExerciseSummary(ex){
+  const parts = [];
+  if(ex.weightKg) parts.push(`${ex.weightKg}kg`);
+  if(ex.reps) parts.push(`${ex.reps} reps`);
+  if(ex.sets) parts.push(`${ex.sets} sets`);
+  return parts.length ? parts.join(' × ') : (ex.sets_legacy || '');
+}
+
 const DEFAULT_WEEKS = [
   {n:1, theme:'Foundation', hiitRounds:6, hiitSession:'~30 min', wedWalk:'20–30 min', satCardio:'10 min',
    progression:'Use a comfortable starting weight. Finish most sets with ~2–3 reps left in reserve. Learn the movement and record your weights/reps.'},
@@ -804,6 +912,9 @@ let planStart = new Date(new Date().getFullYear(), new Date().getMonth(), new Da
 let bodyWeightKg = 59;
 let calorieBudget = 1250;
 let bmrKcal = 1200;
+let proteinMin = 80, proteinMax = 100;
+let fatMin = 35, fatMax = 55;
+let carbsMin = 100, carbsMax = 150;
 let goalWeightMin = null;
 let goalWeightMax = null;
 let goalDate = null;
@@ -866,7 +977,10 @@ function buildAgendaRows(dayKey, weekIdx, override, mealOverride){
   rows.push({id:'meal-breakfast', cat:'meal', mealKey:'breakfast', title:'Breakfast', checkable:false, suggestion: m.breakfast, items: getLoggedMealItems(mealOverride,'breakfast')});
 
   if(override && override.exercises && override.exercises.length){
-    override.exercises.forEach(ex=> rows.push({id:'ov-'+ex.id, cat:'training', title:ex.name, subtitle:ex.sets||'', checkable:true}));
+    override.exercises.forEach(ex=>{
+      const summary = formatExerciseSummary(ex);
+      rows.push({id:'ov-'+ex.id, cat:'training', title:ex.name, subtitle:summary, kcal: ex.kcal||0, checkable:true});
+    });
   } else {
     rows.push(...defaultTrainingBlock(effKey, w));
   }
@@ -982,6 +1096,16 @@ async function loadCalorieBudget(){
 async function saveCalorieBudget(kcal){
   try{ await window.storage.set('calorieBudget', String(kcal)); }catch(e){}
 }
+async function loadMacroRanges(){
+  try{
+    const res = await window.storage.get('macroRanges');
+    if(res && res.value) return JSON.parse(res.value);
+  }catch(e){}
+  return null;
+}
+async function saveMacroRanges(ranges){
+  try{ await window.storage.set('macroRanges', JSON.stringify(ranges)); }catch(e){}
+}
 async function loadBmr(){
   try{
     const res = await window.storage.get('bmrKcal');
@@ -1083,16 +1207,44 @@ async function computeStepStreak(dateStr){
   return streak;
 }
 
+async function computeDayDeficit(dateStr){
+  const d = parseYmd(dateStr);
+  const info = d ? dateToPlanDay(d) : null;
+  if(!info) return 0;
+  const checks = await loadChecks(dateStr);
+  const override = await loadOverride(dateStr);
+  const mealOverride = await loadMealOverride(dateStr);
+  const rows = buildAgendaRows(info.dayKey, info.weekIdx, override, mealOverride);
+  const eaten = rows.filter(r=>r.cat==='meal').reduce((s,r)=> s + r.items.reduce((s2,it)=> s2+(Number(it.kcal)||0), 0), 0);
+  const stepsTotal = stepsTotalFromChecks(checks);
+  const stepsBurned = caloriesFromSteps(stepsTotal, bodyWeightKg);
+  const exerciseBurned = (override && override.workoutKcal) ? override.workoutKcal : 0;
+  const totalBurned = stepsBurned + exerciseBurned;
+  return Math.round((calorieBudget - eaten) + totalBurned);
+}
+
+const WEEKLY_DEFICIT_TARGET = 225 * 7; // 7 days at the 200–250 kcal sweet spot midpoint
+
+async function computeWeeklyDeficitPct(dateStr){
+  const selDate = parseYmd(dateStr);
+  if(!selDate) return 0;
+  const weekStart = startOfWeek(selDate);
+  let sum = 0;
+  for(let i=0;i<7;i++){
+    const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate()+i);
+    if(d > selDate) break;
+    if(!dateToPlanDay(d)) continue;
+    sum += await computeDayDeficit(ymd(d));
+  }
+  return Math.round((sum / WEEKLY_DEFICIT_TARGET) * 100);
+}
+
 async function renderSummaryCard(dateStr, checks, eaten, exerciseBurned){
   const el = document.getElementById('summaryCard');
   if(!el) return;
   exerciseBurned = exerciseBurned || 0;
   const total = stepsTotalFromChecks(checks);
   const stepsPct = Math.min(100, Math.round((total/STEP_TARGET)*100));
-  const eatenPct = Math.min(100, Math.round((eaten/calorieBudget)*100));
-  const eatenColor = eaten===0 ? 'rgba(255,255,255,.14)' : (eaten<=calorieBudget ? GOAL_COLOR.calorie : OVER_BUDGET_COLOR);
-  const streak = await computeStepStreak(dateStr);
-  const streakPct = Math.min(100, Math.round((streak/7)*100));
 
   const stepsBurned = caloriesFromSteps(total, bodyWeightKg);
   const deficit = Math.round((calorieBudget - eaten) + stepsBurned + exerciseBurned);
@@ -1101,6 +1253,35 @@ async function renderSummaryCard(dateStr, checks, eaten, exerciseBurned){
   const deficitColor = deficit >= 0 ? GOAL_COLOR.calorie : OVER_BUDGET_COLOR;
   const deficitLabel = (deficit>=0?'+':'−') + Math.abs(deficit).toLocaleString();
 
+  const weekPct = await computeWeeklyDeficitPct(dateStr);
+  const weekBarPct = Math.min(100, Math.max(0, weekPct));
+  const weekColor = weekPct >= 0 ? GOAL_COLOR.calorie : OVER_BUDGET_COLOR;
+
+  let goalValue, goalUnit, goalPct, goalColor;
+  if(goalDate && parseYmd(goalDate)){
+    const goalDateObj = parseYmd(goalDate);
+    const daysToGoal = Math.round((goalDateObj - parseYmd(dateStr)) / 86400000);
+    if(daysToGoal > 0){
+      goalValue = daysToGoal.toLocaleString();
+      goalUnit = `day${daysToGoal===1?'':'s'} left`;
+      goalPct = 0; // no meaningful fill; shown as a plain countdown
+    } else if(daysToGoal === 0){
+      goalValue = 'Today';
+      goalUnit = 'is goal day';
+      goalPct = 100;
+    } else {
+      goalValue = 'Past';
+      goalUnit = 'goal date';
+      goalPct = 100;
+    }
+    goalColor = GOAL_COLOR.exercise;
+  } else {
+    goalValue = '–';
+    goalUnit = 'no goal set';
+    goalPct = 0;
+    goalColor = 'rgba(255,255,255,.14)';
+  }
+
   el.innerHTML = `
     <div class="sum-item">
       <div class="sum-label">Steps</div>
@@ -1108,22 +1289,77 @@ async function renderSummaryCard(dateStr, checks, eaten, exerciseBurned){
       <div class="sum-bar"><div class="sum-fill" style="width:${stepsPct}%;background:${GOAL_COLOR.steps}"></div></div>
     </div>
     <div class="sum-item">
-      <div class="sum-label">Consumed</div>
-      <div class="sum-value"><b>${eaten.toLocaleString()}</b><span>/ ${calorieBudget.toLocaleString()}</span></div>
-      <div class="sum-bar"><div class="sum-fill" style="width:${eatenPct}%;background:${eatenColor}"></div></div>
-    </div>
-    <div class="sum-item">
       <div class="sum-label">Deficit</div>
       <div class="sum-value"><b>${deficitLabel}</b><span>kcal</span></div>
       <div class="sum-bar"><div class="sum-fill" style="width:${deficitPct}%;background:${deficitColor}"></div></div>
     </div>
     <div class="sum-item">
-      <div class="sum-label">Streak</div>
-      <div class="sum-value"><b>${streak}</b><span>day${streak===1?'':'s'}</span></div>
-      <div class="sum-bar"><div class="sum-fill" style="width:${streakPct}%;background:${GOAL_COLOR.exercise}"></div></div>
+      <div class="sum-label">Week</div>
+      <div class="sum-value"><b>${weekPct}%</b><span>hit</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${weekBarPct}%;background:${weekColor}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Goal</div>
+      <div class="sum-value"><b>${goalValue}</b><span>${goalUnit}</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${goalPct}%;background:${goalColor}"></div></div>
     </div>
   `;
 }
+
+function macroRangeColor(value, min, max){
+  if(value === 0) return 'rgba(255,255,255,.14)';
+  if(value < min) return GOAL_COLOR.steps;      // under range — amber
+  if(value <= max) return GOAL_COLOR.calorie;   // within range — green
+  return OVER_BUDGET_COLOR;                     // over range — red
+}
+
+function renderNutrientsCard(rows){
+  const el = document.getElementById('nutrientsCard');
+  if(!el) return;
+  const mealRows = rows.filter(r=>r.cat==='meal');
+  let cal=0, protein=0, fat=0, carbs=0;
+  mealRows.forEach(r=> r.items.forEach(it=>{
+    cal += Number(it.kcal)||0;
+    protein += Number(it.protein)||0;
+    fat += Number(it.fat)||0;
+    carbs += Number(it.carbs)||0;
+  }));
+  protein = Math.round(protein); fat = Math.round(fat); carbs = Math.round(carbs);
+
+  const calPct = Math.min(100, Math.round((cal/calorieBudget)*100));
+  const calColor = cal===0 ? 'rgba(255,255,255,.14)' : (cal<=calorieBudget ? GOAL_COLOR.calorie : OVER_BUDGET_COLOR);
+
+  const proteinPct = Math.min(100, Math.round((protein/proteinMax)*100));
+  const proteinColor = macroRangeColor(protein, proteinMin, proteinMax);
+  const fatPct = Math.min(100, Math.round((fat/fatMax)*100));
+  const fatColor = macroRangeColor(fat, fatMin, fatMax);
+  const carbsPct = Math.min(100, Math.round((carbs/carbsMax)*100));
+  const carbsColor = macroRangeColor(carbs, carbsMin, carbsMax);
+
+  el.innerHTML = `
+    <div class="sum-item">
+      <div class="sum-label">Cal</div>
+      <div class="sum-value"><b>${cal.toLocaleString()}</b><span>/ ${calorieBudget.toLocaleString()}</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${calPct}%;background:${calColor}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Protein</div>
+      <div class="sum-value"><b>${protein}g</b><span>${proteinMin}–${proteinMax}g</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${proteinPct}%;background:${proteinColor}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Fat</div>
+      <div class="sum-value"><b>${fat}g</b><span>${fatMin}–${fatMax}g</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${fatPct}%;background:${fatColor}"></div></div>
+    </div>
+    <div class="sum-item">
+      <div class="sum-label">Carbs</div>
+      <div class="sum-value"><b>${carbs}g</b><span>${carbsMin}–${carbsMax}g</span></div>
+      <div class="sum-bar"><div class="sum-fill" style="width:${carbsPct}%;background:${carbsColor}"></div></div>
+    </div>
+  `;
+}
+
 
 const KCAL_PER_KG = 7700;
 
@@ -1394,6 +1630,7 @@ async function renderAgenda(){
   if(!info){
     head.innerHTML = `<div class="d">${weekdayLabel}</div><div class="t">Before plan start</div>`;
     document.getElementById('summaryCard').innerHTML = '';
+    document.getElementById('nutrientsCard').innerHTML = '';
     agenda.innerHTML = `<div class="empty-note">Your plan starts ${planStart.toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric'})}. Tap the settings icon to change it.</div>`;
     return;
   }
@@ -1411,6 +1648,7 @@ async function renderAgenda(){
   const eatenTotal = rows.filter(r=>r.cat==='meal').reduce((s,r)=> s + r.items.reduce((s2,it)=> s2+(Number(it.kcal)||0), 0), 0);
   const exerciseBurnedTotal = (override && override.workoutKcal) ? override.workoutKcal : 0;
   await renderSummaryCard(dateStr, currentChecks, eatenTotal, exerciseBurnedTotal);
+  renderNutrientsCard(rows);
 
   let html = '';
   let i = 0;
@@ -1435,6 +1673,7 @@ async function renderAgenda(){
           const on = !!currentChecks[gr.id];
           return `<div class="group-row ${on?'done':''}" data-id="${gr.id}">
             <div class="row-body"><div class="row-title">${gr.title}</div><div class="row-sub">${gr.subtitle}</div></div>
+            ${gr.kcal ? `<div class="row-kcal">${gr.kcal.toLocaleString()} kcal</div>` : ''}
             <div class="row-check ${on?'on':''}">${CHECK_SVG}</div>
           </div>`;
         }).join('')}
@@ -1609,6 +1848,12 @@ function openSettingsModal(){
   document.getElementById('weightInput').value = bodyWeightKg;
   document.getElementById('budgetInput').value = calorieBudget;
   document.getElementById('bmrInput').value = bmrKcal;
+  document.getElementById('proteinMinInput').value = proteinMin;
+  document.getElementById('proteinMaxInput').value = proteinMax;
+  document.getElementById('fatMinInput').value = fatMin;
+  document.getElementById('fatMaxInput').value = fatMax;
+  document.getElementById('carbsMinInput').value = carbsMin;
+  document.getElementById('carbsMaxInput').value = carbsMax;
   document.getElementById('goalWeightMinInput').value = goalWeightMin || '';
   document.getElementById('goalWeightMaxInput').value = goalWeightMax || '';
   document.getElementById('goalDateInput').value = goalDate || '';
@@ -1663,6 +1908,19 @@ document.getElementById('modalSave').addEventListener('click', async ()=>{
     bmrKcal = bmrVal;
     await saveBmr(bmrKcal);
   }
+  const pMinVal = parseFloat(document.getElementById('proteinMinInput').value);
+  const pMaxVal = parseFloat(document.getElementById('proteinMaxInput').value);
+  if(pMinVal > 0) proteinMin = pMinVal;
+  if(pMaxVal > 0 && pMaxVal >= proteinMin) proteinMax = pMaxVal;
+  const fMinVal = parseFloat(document.getElementById('fatMinInput').value);
+  const fMaxVal = parseFloat(document.getElementById('fatMaxInput').value);
+  if(fMinVal > 0) fatMin = fMinVal;
+  if(fMaxVal > 0 && fMaxVal >= fatMin) fatMax = fMaxVal;
+  const cMinVal = parseFloat(document.getElementById('carbsMinInput').value);
+  const cMaxVal = parseFloat(document.getElementById('carbsMaxInput').value);
+  if(cMinVal > 0) carbsMin = cMinVal;
+  if(cMaxVal > 0 && cMaxVal >= carbsMin) carbsMax = cMaxVal;
+  await saveMacroRanges({proteinMin, proteinMax, fatMin, fatMax, carbsMin, carbsMax});
   const gMinVal = parseFloat(document.getElementById('goalWeightMinInput').value);
   const gMaxVal = parseFloat(document.getElementById('goalWeightMaxInput').value);
   const gDateVal = document.getElementById('goalDateInput').value;
@@ -1712,23 +1970,66 @@ let editingDateStr = null;
 
 groupSelect.innerHTML = DAY_KEYS.map(k=>`<option value="${k}">${DAY_TYPES[k]}</option>`).join('');
 
+function findLibraryEntry(name){
+  return EXERCISE_LIBRARY.find(e=>e.name===name) || EXERCISE_LIBRARY.find(e=>e.name==='Other (custom)');
+}
+
+function buildExerciseRowHtml(it){
+  const inLibrary = EXERCISE_LIBRARY.some(e=>e.name===it.name);
+  const selectedVal = (inLibrary && it.name) ? it.name : 'Other (custom)';
+  const showCustom = selectedVal === 'Other (custom)';
+  return `<div class="ex-edit-row-exercise" data-id="${it.id}">
+    <select class="ex-select">
+      ${EXERCISE_LIBRARY.map(e=>`<option value="${escapeHtml(e.name)}" ${e.name===selectedVal?'selected':''}>${escapeHtml(e.name)}</option>`).join('')}
+    </select>
+    <input class="ex-custom-name" placeholder="Custom exercise name" style="display:${showCustom?'block':'none'};" value="${showCustom && it.name ? escapeHtml(it.name) : ''}">
+    <div class="ex-sub-row2">
+      <input class="ex-weight" type="number" inputmode="decimal" placeholder="kg" value="${it.weightKg||''}">
+      <input class="ex-reps" type="number" inputmode="numeric" placeholder="reps" value="${it.reps||''}">
+      <input class="ex-sets-count" type="number" inputmode="numeric" placeholder="sets" value="${it.sets||''}">
+      <button type="button" class="ex-remove">×</button>
+    </div>
+    <div class="ex-kcal-preview">≈ ${it.kcal||0} kcal</div>
+  </div>`;
+}
+
+function updateRowKcalPreview(row){
+  const select = row.querySelector('.ex-select');
+  const lib = findLibraryEntry(select.value);
+  const weightKg = parseFloat(row.querySelector('.ex-weight').value) || 0;
+  const reps = parseInt(row.querySelector('.ex-reps').value) || 0;
+  const sets = parseInt(row.querySelector('.ex-sets-count').value) || 0;
+  const kcal = computeExerciseKcal(lib.met, weightKg, reps, sets, bodyWeightKg);
+  row.querySelector('.ex-kcal-preview').textContent = `≈ ${kcal} kcal`;
+}
+
+function wireExerciseRow(row){
+  row.querySelector('.ex-remove').addEventListener('click', ()=> row.remove());
+  const select = row.querySelector('.ex-select');
+  const customInput = row.querySelector('.ex-custom-name');
+  select.addEventListener('change', ()=>{
+    customInput.style.display = select.value==='Other (custom)' ? 'block' : 'none';
+    updateRowKcalPreview(row);
+  });
+  ['.ex-weight','.ex-reps','.ex-sets-count'].forEach(sel=>{
+    row.querySelector(sel).addEventListener('input', ()=> updateRowKcalPreview(row));
+  });
+  customInput.addEventListener('input', ()=> updateRowKcalPreview(row));
+}
+
 function renderModalBody(groupKey, w, existingOverride){
   let items;
   if(existingOverride && existingOverride.groupKey===groupKey && existingOverride.exercises && existingOverride.exercises.length){
     items = existingOverride.exercises;
   } else {
     const rows = defaultTrainingBlock(groupKey, w).filter(r=>r.cat==='training');
-    items = rows.map((r,idx)=>({id:'d'+idx, name:r.title, sets:r.subtitle}));
+    items = rows.map((r,idx)=>{
+      const setsMatch = (r.subtitle||'').match(/^(\d+)/);
+      return {id:'d'+idx, name:r.title, weightKg:'', reps:'', sets: setsMatch ? setsMatch[1] : ''};
+    });
   }
-  exerciseEditList.innerHTML = items.map(it=>`
-    <div class="ex-edit-row" data-id="${it.id}">
-      <input class="ex-name" value="${escapeHtml(it.name)}" placeholder="Exercise name">
-      <input class="ex-sets" value="${escapeHtml(it.sets||'')}" placeholder="Sets × reps">
-      <button type="button" class="ex-remove">×</button>
-    </div>`).join('');
-  exerciseEditList.querySelectorAll('.ex-remove').forEach(btn=>{
-    btn.addEventListener('click', ()=> btn.closest('.ex-edit-row').remove());
-  });
+  exerciseEditList.innerHTML = items.map(it=>buildExerciseRowHtml(it)).join('');
+  exerciseEditList.querySelectorAll('.ex-edit-row-exercise').forEach(wireExerciseRow);
   document.getElementById('workoutKcalInput').value = (existingOverride && existingOverride.groupKey===groupKey && existingOverride.workoutKcal) ? existingOverride.workoutKcal : '';
 }
 
@@ -1751,15 +2052,13 @@ groupSelect.addEventListener('change', async ()=>{
 });
 
 document.getElementById('addExerciseBtn').addEventListener('click', ()=>{
-  const row = document.createElement('div');
-  row.className = 'ex-edit-row';
-  row.dataset.id = 'new'+Date.now()+Math.floor(Math.random()*1000);
-  row.innerHTML = `<input class="ex-name" placeholder="Exercise name">
-    <input class="ex-sets" placeholder="Sets × reps">
-    <button type="button" class="ex-remove">×</button>`;
-  row.querySelector('.ex-remove').addEventListener('click', ()=> row.remove());
+  const id = 'new'+Date.now()+Math.floor(Math.random()*1000);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = buildExerciseRowHtml({id, name:EXERCISE_LIBRARY[0].name, weightKg:'', reps:'', sets:''});
+  const row = wrap.firstElementChild;
+  wireExerciseRow(row);
   exerciseEditList.appendChild(row);
-  row.querySelector('.ex-name').focus();
+  row.querySelector('.ex-select').focus();
 });
 
 document.getElementById('trainingModalCancel').addEventListener('click', ()=> trainingModalOverlay.classList.remove('open'));
@@ -1767,12 +2066,20 @@ trainingModalOverlay.addEventListener('click', (e)=>{ if(e.target===trainingModa
 
 document.getElementById('trainingModalSave').addEventListener('click', async ()=>{
   const groupKey = groupSelect.value;
-  const exercises = Array.from(exerciseEditList.querySelectorAll('.ex-edit-row')).map(row=>({
-    id: row.dataset.id,
-    name: row.querySelector('.ex-name').value.trim(),
-    sets: row.querySelector('.ex-sets').value.trim()
-  })).filter(e=>e.name);
-  const workoutKcal = Math.max(0, parseInt(document.getElementById('workoutKcalInput').value)||0);
+  const exercises = Array.from(exerciseEditList.querySelectorAll('.ex-edit-row-exercise')).map(row=>{
+    const select = row.querySelector('.ex-select');
+    const isCustom = select.value === 'Other (custom)';
+    const name = isCustom ? row.querySelector('.ex-custom-name').value.trim() : select.value;
+    const lib = findLibraryEntry(select.value);
+    const weightKg = Math.max(0, parseFloat(row.querySelector('.ex-weight').value) || 0);
+    const reps = Math.max(0, parseInt(row.querySelector('.ex-reps').value) || 0);
+    const sets = Math.max(0, parseInt(row.querySelector('.ex-sets-count').value) || 0);
+    const kcal = computeExerciseKcal(lib.met, weightKg, reps, sets, bodyWeightKg);
+    return { id: row.dataset.id, name, met: lib.met, weightKg, reps, sets, kcal };
+  }).filter(e=>e.name);
+  const computedSum = exercises.reduce((s,e)=> s+(e.kcal||0), 0);
+  const manualVal = Math.max(0, parseInt(document.getElementById('workoutKcalInput').value) || 0);
+  const workoutKcal = manualVal > 0 ? manualVal : computedSum;
   const override = {groupKey, exercises, workoutKcal};
   await saveOverride(editingDateStr, override);
   trainingModalOverlay.classList.remove('open');
@@ -1805,9 +2112,9 @@ function buildFoodRowHtml(it){
       <button type="button" class="ex-remove">×</button>
     </div>
     <div class="food-macros" style="display:${hasMacros ? 'flex' : 'none'};">
-      <input class="food-carbs" type="number" inputmode="decimal" value="${it.carbs||''}" placeholder="Carbs g">
-      <input class="food-fat" type="number" inputmode="decimal" value="${it.fat||''}" placeholder="Fat g">
       <input class="food-protein" type="number" inputmode="decimal" value="${it.protein||''}" placeholder="Protein g">
+      <input class="food-fat" type="number" inputmode="decimal" value="${it.fat||''}" placeholder="Fat g">
+      <input class="food-carbs" type="number" inputmode="decimal" value="${it.carbs||''}" placeholder="Carbs g">
     </div>
   </div>`;
 }
@@ -2055,6 +2362,18 @@ foodBankPickerOverlay.addEventListener('click', (e)=>{ if(e.target===foodBankPic
   const savedBmr = await loadBmr();
   if(savedBmr) bmrKcal = savedBmr;
   else await saveBmr(bmrKcal);
+
+  const savedRanges = await loadMacroRanges();
+  if(savedRanges){
+    proteinMin = savedRanges.proteinMin || proteinMin;
+    proteinMax = savedRanges.proteinMax || proteinMax;
+    fatMin = savedRanges.fatMin || fatMin;
+    fatMax = savedRanges.fatMax || fatMax;
+    carbsMin = savedRanges.carbsMin || carbsMin;
+    carbsMax = savedRanges.carbsMax || carbsMax;
+  } else {
+    await saveMacroRanges({proteinMin, proteinMax, fatMin, fatMax, carbsMin, carbsMax});
+  }
 
   const savedGoal = await loadGoal();
   if(savedGoal){
