@@ -7,6 +7,11 @@ macros for the day.
 
 **No AI, no API keys, no cost.** All you need is a Telegram bot token, which is free.
 
+> **Easiest way to run it: [`apps-script/`](apps-script/SETUP.md).** That version runs free
+> on Google Apps Script, inside a Google Sheet, so it's always on and nothing runs on your
+> computer. Follow [apps-script/SETUP.md](apps-script/SETUP.md). The Python version
+> described below works the same way, but it needs a computer or server that stays on.
+
 ## What it does
 
 - **Profiles**: `/setup` asks for sex, age, height, weight, activity level and goal
