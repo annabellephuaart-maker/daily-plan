@@ -1,5 +1,5 @@
-import json
 import logging
+import re
 import warnings
 from datetime import date, datetime, timedelta
 
@@ -24,17 +24,13 @@ from telegram.ext import (
 )
 from telegram.warnings import PTBUserWarning
 
+from . import foods
 from . import formatting as fmt
 from .config import Config, load_config
 from .db import DB
-from .estimator import Estimate, EstimationError, Estimator
 from .nutrition import ACTIVITY_LABELS, KCAL_PER_KG_FAT, compute_targets, evaluate_day
 
 log = logging.getLogger(__name__)
-
-# Claude accepts images up to 5 MB; Telegram "photos" are always well under that.
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
-IMAGE_MIME_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 HELP = """\
 <b>Meal tracker</b> 🍽
@@ -46,12 +42,16 @@ HELP = """\
 /macros reset — go back to calculated targets
 /weight 64.5 — log today's weight (targets update)
 
-<b>Every day</b>
-📸 Send a photo of your meal. Add a caption if you can, e.g.
-  <i>"chicken rice, less rice"</i> or <i>"oats 50g, 1 banana, 200ml milk"</i>
-/log 2 eggs and toast — log a meal without a photo
-↩️ Reply to my estimate to correct it, e.g. <i>"rice was 150g"</i>
+<b>Every day</b> — just type what you ate
+/log chicken rice, kopi c — or start a message with <b>+</b>:
+  <i>+ 2 eggs, 2 slices wholemeal toast, kopi c kosong</i>
+  <i>+ salmon 150g, brown rice 1 bowl, broccoli</i>
+  <i>+ protein bar 200kcal 20p 22c 7f</i>  (your own numbers)
+In a private chat with me, no + needed.
+📸 Photos work too — put the food in the caption.
+↩️ Reply to a meal to fix it: <i>“rice 150g”</i>, <i>“no egg”</i>, <i>“add kopi”</i>
 /undo — remove your last meal today
+/food rice — see what I know · /addfood — save a missing food
 /exercise 300 run — add calories burned (raises today's allowance)
 
 <b>Progress</b>
@@ -264,7 +264,8 @@ async def _finish_setup(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
     if p["kcal_target"] > p["tdee"] - p["deficit"]:
         note = "\n\n<i>Target was raised to a safe minimum, so your actual deficit is smaller.</i>"
     await update.effective_message.reply_text(
-        fmt.profile_message(p) + note + "\n\nAll set! Send a meal photo to start logging. "
+        fmt.profile_message(p) + note + "\n\nAll set! Log meals with /log or a message starting with +, "
+        "e.g. <i>+ chicken rice, kopi c</i>. "
         "Want different macros? Use /macros kcal protein carbs fat.",
         parse_mode=ParseMode.HTML,
     )
@@ -352,123 +353,128 @@ def _status_for(ctx, profile, day: date):
     )
 
 
+def _meal_reply(ctx, profile, items, unknown, day: date, footer: str) -> str:
+    return (
+        fmt.meal_message(profile["name"], items, unknown)
+        + "\n\n"
+        + fmt.day_status_block(profile, _status_for(ctx, profile, day), title="<b>Today</b>")
+        + f"\n\n<i>{footer}</i>"
+    )
+
+
 async def _log_meal(
-    update: Update,
-    ctx: ContextTypes.DEFAULT_TYPE,
-    *,
-    text: str | None,
-    file_id: str | None,
-    media_type: str = "image/jpeg",
-) -> None:
+    update: Update, ctx: ContextTypes.DEFAULT_TYPE, *, text: str, file_id: str | None = None
+) -> bool:
     db, msg, user = _db(ctx), update.effective_message, update.effective_user
     profile = db.get_profile(user.id)
     if not profile:
         await _reply(update, f"{user.first_name}, set up your profile first with /setup 🙂")
-        return
+        return False
     db.add_chat_member(update.effective_chat.id, user.id)
-    await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
 
-    image = None
-    if file_id:
-        image = bytes(await (await ctx.bot.get_file(file_id)).download_as_bytearray())
-
-    try:
-        est = await ctx.bot_data["estimator"].estimate(image=image, media_type=media_type, text=text)
-    except EstimationError as e:
-        await _reply(update, f"😕 {e}")
-        return
-    if not est.is_food or not est.items:
-        await _reply(update, "I couldn't spot any food there — nothing logged.")
-        return
+    parsed = ctx.bot_data["foods"].parse(text)
+    if not parsed.items:
+        await _reply(
+            update,
+            fmt.unknown_note(parsed.unknown or [text])
+            + "\nTip: /food chicken shows what I know.",
+        )
+        return False
 
     day = _msg_day(ctx, msg)
     meal_id = db.add_meal(
         user_id=user.id, chat_id=update.effective_chat.id, day=day,
-        user_text=text, photo_file_id=file_id, estimate=est,
+        user_text=text, photo_file_id=file_id, items=parsed.items,
     )
-    status = _status_for(ctx, profile, day)
     sent = await _reply(
         update,
-        fmt.meal_message(profile["name"], est)
-        + "\n\n"
-        + fmt.day_status_block(profile, status, title="<b>Today</b>")
-        + "\n\n<i>↩️ Reply to this message to correct it.</i>",
+        _meal_reply(ctx, profile, parsed.items, parsed.unknown, day,
+                    "↩️ Reply to fix it, e.g. “rice 150g”, “no egg”, “add kopi”."),
     )
     db.set_meal_message(meal_id, sent.message_id)
+    return True
 
 
 async def photo_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.effective_message
-    if msg.photo:
-        file_id, media_type = msg.photo[-1].file_id, "image/jpeg"
-    else:
-        doc = msg.document
-        if doc.mime_type not in IMAGE_MIME_TYPES or (doc.file_size or 0) > MAX_IMAGE_BYTES:
-            await _reply(update, "Please send the meal as a photo (JPEG/PNG under 5 MB).")
-            return
-        file_id, media_type = doc.file_id, doc.mime_type
-    await _log_meal(update, ctx, text=msg.caption, file_id=file_id, media_type=media_type)
+    file_id = msg.photo[-1].file_id if msg.photo else msg.document.file_id
+    if msg.caption:
+        await _log_meal(update, ctx, text=msg.caption, file_id=file_id)
+        return
+    prompt = await _reply(
+        update,
+        "📸 What's in it? Reply to this with what you ate, "
+        "e.g. <i>“chicken rice, kopi c”</i> or <i>“salmon 150g, rice 1 bowl”</i>.",
+    )
+    ctx.bot_data["pending_photos"][(update.effective_chat.id, prompt.message_id)] = (
+        update.effective_user.id, file_id,
+    )
 
 
 async def log_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     text = " ".join(ctx.args)
     if not text:
-        await _reply(update, "Usage: <code>/log 2 eggs, 1 slice wholemeal toast with butter</code>")
+        await _reply(update, "Usage: <code>/log 2 eggs, 2 slices wholemeal toast, kopi c</code>")
         return
-    await _log_meal(update, ctx, text=text, file_id=None)
+    await _log_meal(update, ctx, text=text)
 
 
-async def correction_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-    """A text reply to one of the bot's meal estimates re-estimates that meal."""
+async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """Plain text: replies fix meals; '+ ...' logs a meal; in a private chat any text logs."""
+    msg = update.effective_message
+    if msg.reply_to_message:
+        await _handle_reply(update, ctx)
+        return
+    text = msg.text.strip()
+    if text.startswith("+"):
+        await _log_meal(update, ctx, text=text.lstrip("+ "))
+    elif update.effective_chat.type == "private":
+        await _log_meal(update, ctx, text=text)
+
+
+async def _handle_reply(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     db, msg, user = _db(ctx), update.effective_message, update.effective_user
     replied = msg.reply_to_message
-    if not replied or replied.from_user.id != ctx.bot.id:
+    chat_id = update.effective_chat.id
+
+    # Reply to your own uncaptioned photo, or to the bot's "what's in it?" prompt
+    if replied.photo and replied.from_user.id == user.id:
+        await _log_meal(update, ctx, text=msg.text, file_id=replied.photo[-1].file_id)
         return
-    meal = db.meal_by_message(update.effective_chat.id, replied.message_id)
-    if not meal:
+    pending = ctx.bot_data["pending_photos"].get((chat_id, replied.message_id))
+    if pending and pending[0] == user.id:
+        if await _log_meal(update, ctx, text=msg.text, file_id=pending[1]):
+            del ctx.bot_data["pending_photos"][(chat_id, replied.message_id)]
         return
-    if meal["user_id"] != user.id:
+
+    if replied.from_user.id != ctx.bot.id:
+        return
+    meal = db.meal_by_message(chat_id, replied.message_id)
+    if not meal or meal["user_id"] != user.id:
         return  # partner commenting on someone else's meal — leave it alone
     profile = db.get_profile(user.id)
 
-    await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
-    image = None
-    if meal["photo_file_id"]:
-        image = bytes(await (await ctx.bot.get_file(meal["photo_file_id"])).download_as_bytearray())
-    previous = Estimate.from_dict(
-        {
-            "meal_name": meal["meal_name"],
-            "items": json.loads(meal["items_json"]),
-            "confidence": meal["confidence"],
-            "notes": meal["notes"] or "",
-        }
-    )
-    if meal["user_text"]:
-        previous.notes = f"(original caption: {meal['user_text']}) {previous.notes}".strip()
-    try:
-        est = await ctx.bot_data["estimator"].estimate(image=image, text=msg.text, previous=previous)
-    except EstimationError as e:
-        await _reply(update, f"😕 {e}")
+    parsed = ctx.bot_data["foods"].parse(msg.text)
+    if not parsed.items and not parsed.removals:
+        await _reply(update, fmt.unknown_note(parsed.unknown or [msg.text]))
         return
-    if not est.items:
-        await _reply(update, "That correction left the meal empty — use /undo to delete it instead.")
+    items = foods.merge_correction(db.meal_items(meal), parsed)
+    if not items:
+        await _reply(update, "That would leave the meal empty — use /undo to delete it instead.")
         return
 
-    combined = " | ".join(filter(None, [meal["user_text"], msg.text]))
-    db.update_meal_estimate(meal["id"], est, combined)
-    day = date.fromisoformat(meal["day"])
-    status = _status_for(ctx, profile, day)
     old_kcal = meal["kcal"]
-    new_text = (
-        fmt.meal_message(profile["name"], est)
-        + "\n\n"
-        + fmt.day_status_block(profile, status, title="<b>Today</b>")
-        + "\n\n<i>✏️ Corrected. Reply again to adjust further.</i>"
+    db.update_meal_items(meal["id"], items, " | ".join(filter(None, [meal["user_text"], msg.text])))
+    day = date.fromisoformat(meal["day"])
+    await replied.edit_text(
+        _meal_reply(ctx, profile, items, parsed.unknown, day,
+                    "✏️ Corrected. Reply again to adjust further."),
+        parse_mode=ParseMode.HTML,
     )
-    await replied.edit_text(new_text, parse_mode=ParseMode.HTML)
+    status = _status_for(ctx, profile, day)
     await _reply(
         update,
-        f"✏️ Updated: {round(old_kcal)} → <b>{round(est.totals()['kcal'])} kcal</b>. "
+        f"✏️ Updated: {round(old_kcal)} → <b>{round(foods.total(items)['kcal'])} kcal</b>. "
         f"Today: {round(status.kcal):,} / {round(status.allowance):,} kcal",
     )
 
@@ -487,6 +493,51 @@ async def undo_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         f"🗑 Removed <b>{fmt.escape(row['meal_name'])}</b> ({round(row['kcal'])} kcal).\n\n"
         + fmt.day_status_block(p, status),
     )
+
+
+# ---------------------------------------------------------------------------
+# Food list
+# ---------------------------------------------------------------------------
+_MASS_ARG = re.compile(r"^(\d+(?:\.\d+)?)(g|ml)$")
+
+
+async def addfood_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """/addfood <name> [<N>g] <kcal> [<protein> <carbs> <fat>]"""
+    args = list(ctx.args)
+    nums = []
+    while args and len(nums) < 4 and re.fullmatch(r"\d+(?:\.\d+)?", args[-1]):
+        nums.insert(0, float(args.pop()))
+    serving_g, unit = 0.0, "piece"  # per item unless an amount like 100g is given
+    if args and _MASS_ARG.match(args[-1].lower()):
+        m = _MASS_ARG.match(args.pop().lower())
+        serving_g, unit = float(m.group(1)), f"{m.group(1)}{m.group(2)}"
+    name = " ".join(args).strip().lower()
+    if not name or len(nums) not in (1, 4):
+        await _reply(
+            update,
+            "Usage: <code>/addfood name [amount] kcal [protein carbs fat]</code>\n"
+            "• <code>/addfood mcspicy 529 26 46 26</code> — per item\n"
+            "• <code>/addfood granola 100g 450 10 60 18</code> — per 100g, so “granola 40g” works\n"
+            "• <code>/addfood kueh lapis 150</code> — calories only",
+        )
+        return
+    kcal, p, c, f = nums if len(nums) == 4 else (nums[0], 0, 0, 0)
+    food = foods.Food(name, [name], serving_g, unit, kcal, p, c, f)
+    _db(ctx).add_custom_food(food, update.effective_user.id)
+    ctx.bot_data["foods"].add(food)
+    await _reply(update, "✅ Saved for both of you:\n" + fmt.food_line(food))
+
+
+async def food_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    query = " ".join(ctx.args)
+    if not query:
+        await _reply(update, "Usage: <code>/food rice</code> — look up what I know")
+        return
+    hits = ctx.bot_data["foods"].search(query)
+    if not hits:
+        await _reply(update, f"Nothing like “{fmt.escape(query)}” yet. Add it with /addfood.")
+        return
+    await _reply(update, "\n".join(fmt.food_line(f) for f in hits))
 
 
 # ---------------------------------------------------------------------------
@@ -597,8 +648,10 @@ async def post_init(app: Application) -> None:
             BotCommand("setup", "Create / redo your profile"),
             BotCommand("today", "Today's totals"),
             BotCommand("week", "Last 7 days"),
-            BotCommand("log", "Log a meal by text"),
+            BotCommand("log", "Log a meal, e.g. /log chicken rice, kopi"),
             BotCommand("undo", "Remove your last meal"),
+            BotCommand("food", "Look up a food"),
+            BotCommand("addfood", "Save a food that's missing"),
             BotCommand("exercise", "Add calories burned"),
             BotCommand("weight", "Log your weight"),
             BotCommand("macros", "Set custom targets"),
@@ -612,7 +665,8 @@ def build_app(cfg: Config) -> Application:
     app = Application.builder().token(cfg.telegram_token).post_init(post_init).build()
     app.bot_data["config"] = cfg
     app.bot_data["db"] = DB(cfg.db_path)
-    app.bot_data["estimator"] = Estimator(cfg.claude_model)
+    app.bot_data["foods"] = foods.FoodIndex(app.bot_data["db"].custom_foods())
+    app.bot_data["pending_photos"] = {}
 
     app.add_handler(TypeHandler(Update, gate), group=-1)
 
@@ -641,12 +695,13 @@ def build_app(cfg: Config) -> Application:
     for name, fn in [
         ("start", start), ("help", start), ("whoami", whoami), ("profile", profile_cmd),
         ("macros", macros_cmd), ("weight", weight_cmd), ("exercise", exercise_cmd),
-        ("log", log_cmd), ("undo", undo_cmd), ("today", today_cmd), ("week", week_cmd),
+        ("log", log_cmd), ("l", log_cmd), ("undo", undo_cmd), ("addfood", addfood_cmd),
+        ("food", food_cmd), ("today", today_cmd), ("week", week_cmd),
     ]:
         app.add_handler(CommandHandler(name, fn))
 
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, photo_handler))
-    app.add_handler(MessageHandler(text & filters.REPLY, correction_handler))
+    app.add_handler(MessageHandler(text, text_handler))
     app.add_error_handler(error_handler)
 
     if cfg.summary_time:

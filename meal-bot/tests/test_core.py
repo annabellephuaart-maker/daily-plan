@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from mealbot.db import DB
-from mealbot.estimator import Estimate, Item
+from mealbot.foods import FoodIndex, Item, merge_correction
 from mealbot.formatting import day_status_block, meal_message, profile_message
 from mealbot.nutrition import bmr_mifflin, compute_targets, evaluate_day
 
@@ -27,17 +27,11 @@ def test_targets_floor():
     assert t.kcal == 1200
 
 
-def _estimate(kcal=600):
-    return Estimate(
-        is_food=True,
-        meal_name="Chicken rice",
-        items=[
-            Item("Chicken", 150, kcal / 2, 35, 0, 15),
-            Item("Rice <white>", 200, kcal / 2, 5, 80, 1),
-        ],
-        confidence="medium",
-        notes="Assumed standard portion",
-    )
+def _items(kcal=600):
+    return [
+        Item("Chicken", "chicken breast", "150g", 150, kcal / 2, 35, 0, 15),
+        Item("Rice <white>", "white rice", "1 bowl", 200, kcal / 2, 5, 80, 1),
+    ]
 
 
 @pytest.fixture
@@ -55,15 +49,16 @@ def db(tmp_path):
 def test_meal_flow(db):
     day = date(2026, 10, 10)
     mid = db.add_meal(user_id=1, chat_id=-100, day=day, user_text="chicken rice",
-                      photo_file_id="abc", estimate=_estimate())
+                      photo_file_id="abc", items=_items())
     db.set_meal_message(mid, 42)
     assert db.meal_by_message(-100, 42)["id"] == mid
     db.add_meal(user_id=1, chat_id=-100, day=day, user_text=None, photo_file_id=None,
-                estimate=_estimate(400))
+                items=_items(400))
     totals = db.day_totals(1, day)
     assert totals["kcal"] == 1000 and totals["n"] == 2
 
-    db.update_meal_estimate(mid, _estimate(800), "chicken rice | more rice")
+    db.update_meal_items(mid, _items(800), "chicken rice | more rice")
+    assert db.meal_items(db.meal_by_message(-100, 42))[0].key == "chicken breast"
     assert db.day_totals(1, day)["kcal"] == 1200
 
     assert db.delete_last_meal(1, day)["kcal"] == 400
@@ -83,8 +78,8 @@ def test_evaluate_day_and_format(db):
     assert not over.calories_ok and not over.protein_ok
     assert "50 over" in day_status_block(p, over)
 
-    msg = meal_message("Anna", _estimate())
-    assert "Rice &lt;white&gt;" in msg and "600 kcal" in msg
+    msg = meal_message("Anna", _items(), ["mystery"])
+    assert "Rice &lt;white&gt;" in msg and "600 kcal" in msg and "mystery" in msg
     assert "Daily targets" in profile_message(p)
 
 
@@ -93,3 +88,52 @@ def test_group_membership(db):
     db.add_chat_member(555, 1)  # private chat
     assert db.group_chats() == [-100]
     assert [p["name"] for p in db.chat_profiles(-100)] == ["Anna"]
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("chicken rice, kopi-c", [("chicken rice", 607), ("kopi c", 90)]),
+        ("chiken rice", [("chicken rice", 607)]),
+        ("2 eggs and 2 slices wholemeal toast", [("egg", 144), ("wholemeal bread", 170)]),
+        ("1 tsp sugar", [("sugar", 16)]),
+        ("oats 50g, 1 banana, 200ml oat milk", [("oats", 190), ("banana", 105), ("oat milk", 96)]),
+        ("half avocado", [("avocado", 160)]),
+        ("1/2 bowl rice", [("white rice", 130)]),
+        ("3x satay", [("satay", 135)]),
+        ("1 tbsp peanut butter", [("peanut butter", 94)]),
+        ("teh o kosong", [("teh o kosong", 2)]),
+        ("chicken rice with extra egg, less oil", [("chicken rice", 607), ("egg", 72)]),
+        ("grilled salmon 150g", [("salmon", 308.8)]),
+    ],
+)
+def test_parse(text, expected):
+    parsed = FoodIndex().parse(text)
+    assert not parsed.unknown
+    assert [(i.key, round(i.kcal, 1)) for i in parsed.items] == expected
+
+
+def test_parse_explicit_numbers_and_unknown():
+    fi = FoodIndex()
+    p = fi.parse("granola bar 180kcal 3p 25c 7f, mystery thing")
+    (bar,) = p.items
+    assert (bar.name, bar.kcal, bar.protein_g, bar.carbs_g, bar.fat_g) == (
+        "Granola bar", 180, 3, 25, 7)
+    assert p.unknown == ["mystery thing"]
+    # a known food with explicit kcal overrides that food
+    assert fi.parse("chicken rice 550kcal").items[0].key == "chicken rice"
+
+
+def test_correction_merge():
+    fi = FoodIndex()
+    items = fi.parse("chicken rice, egg, kopi").items
+    fixed = merge_correction(items, fi.parse("2 eggs, no kopi, add teh o"))
+    assert [(i.key, i.kcal) for i in fixed] == [("chicken rice", 607), ("egg", 144), ("teh o", 60)]
+
+
+def test_custom_food_persisted(db):
+    from mealbot.foods import Food
+    db.add_custom_food(Food("granola", ["granola"], 100, "100g", 450, 10, 60, 18), added_by=1)
+    fi = FoodIndex(db.custom_foods())
+    (item,) = fi.parse("granola 40g").items
+    assert item.kcal == 180 and item.carbs_g == 24

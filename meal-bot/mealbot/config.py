@@ -13,7 +13,6 @@ class Config:
     tz: ZoneInfo
     summary_time: time | None
     db_path: str
-    claude_model: str
 
 
 def load_config() -> Config:
@@ -39,5 +38,4 @@ def load_config() -> Config:
         tz=tz,
         summary_time=summary_time.replace(tzinfo=tz) if summary_time else None,
         db_path=os.environ.get("DB_PATH", "mealbot.db"),
-        claude_model=os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
     )

@@ -2,6 +2,8 @@ import json
 import sqlite3
 from datetime import date, datetime, timezone
 
+from . import foods
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profiles (
     user_id        INTEGER PRIMARY KEY,
@@ -43,8 +45,6 @@ CREATE TABLE IF NOT EXISTS meals (
     protein_g      REAL NOT NULL,
     carbs_g        REAL NOT NULL,
     fat_g          REAL NOT NULL,
-    confidence     TEXT,
-    notes          TEXT,
     bot_message_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS meals_user_day ON meals (user_id, day);
@@ -56,6 +56,18 @@ CREATE TABLE IF NOT EXISTS exercise (
     day        TEXT NOT NULL,
     kcal       REAL NOT NULL,
     note       TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS custom_foods (
+    key        TEXT PRIMARY KEY,
+    serving_g  REAL NOT NULL,
+    unit       TEXT NOT NULL,
+    kcal       REAL NOT NULL,
+    protein_g  REAL NOT NULL,
+    carbs_g    REAL NOT NULL,
+    fat_g      REAL NOT NULL,
+    added_by   INTEGER,
     created_at TEXT NOT NULL
 );
 
@@ -121,35 +133,39 @@ class DB:
         ).fetchall()
 
     # ---- meals ----------------------------------------------------------
-    def add_meal(self, *, user_id, chat_id, day: date, user_text, photo_file_id, estimate) -> int:
+    def add_meal(self, *, user_id, chat_id, day: date, user_text, photo_file_id, items) -> int:
         cur = self.conn.execute(
             """INSERT INTO meals (user_id, chat_id, day, created_at, user_text, photo_file_id,
-                   meal_name, items_json, kcal, protein_g, carbs_g, fat_g, confidence, notes)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   meal_name, items_json, kcal, protein_g, carbs_g, fat_g)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                user_id, chat_id, day.isoformat(), datetime.now(timezone.utc).isoformat(), user_text,
-                photo_file_id, *self._estimate_cols(estimate),
+                user_id, chat_id, day.isoformat(), datetime.now(timezone.utc).isoformat(),
+                user_text, photo_file_id, *self._item_cols(items),
             ),
         )
         self.conn.commit()
         return cur.lastrowid
 
-    def update_meal_estimate(self, meal_id: int, estimate, user_text: str) -> None:
+    def update_meal_items(self, meal_id: int, items, user_text: str) -> None:
         self.conn.execute(
             """UPDATE meals SET meal_name = ?, items_json = ?, kcal = ?, protein_g = ?,
-                   carbs_g = ?, fat_g = ?, confidence = ?, notes = ?, user_text = ?
+                   carbs_g = ?, fat_g = ?, user_text = ?
                WHERE id = ?""",
-            (*self._estimate_cols(estimate), user_text, meal_id),
+            (*self._item_cols(items), user_text, meal_id),
         )
         self.conn.commit()
 
     @staticmethod
-    def _estimate_cols(e):
-        t = e.totals()
+    def _item_cols(items):
+        t = foods.total(items)
         return (
-            e.meal_name, json.dumps([i.__dict__ for i in e.items]),
-            t["kcal"], t["protein_g"], t["carbs_g"], t["fat_g"], e.confidence, e.notes,
+            foods.meal_name(items), json.dumps([i.to_dict() for i in items]),
+            t["kcal"], t["protein_g"], t["carbs_g"], t["fat_g"],
         )
+
+    @staticmethod
+    def meal_items(row) -> list:
+        return [foods.Item(**d) for d in json.loads(row["items_json"])]
 
     def set_meal_message(self, meal_id: int, message_id: int) -> None:
         self.conn.execute("UPDATE meals SET bot_message_id = ? WHERE id = ?", (message_id, meal_id))
@@ -207,6 +223,25 @@ class DB:
             (user_id, day.isoformat(), weight_kg),
         )
         self.conn.commit()
+
+    def add_custom_food(self, food, added_by: int) -> None:
+        self.conn.execute(
+            """INSERT OR REPLACE INTO custom_foods
+                   (key, serving_g, unit, kcal, protein_g, carbs_g, fat_g, added_by, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                food.key, food.serving_g, food.unit, food.kcal, food.protein_g, food.carbs_g,
+                food.fat_g, added_by, datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+        self.conn.commit()
+
+    def custom_foods(self) -> list:
+        return [
+            foods.Food(r["key"], [r["key"]], r["serving_g"], r["unit"], r["kcal"],
+                       r["protein_g"], r["carbs_g"], r["fat_g"])
+            for r in self.conn.execute("SELECT * FROM custom_foods ORDER BY created_at")
+        ]
 
     def first_weight(self, user_id: int):
         return self.conn.execute(

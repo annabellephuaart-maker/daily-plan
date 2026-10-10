@@ -2,6 +2,7 @@
 
 from html import escape
 
+from . import foods
 from .nutrition import ACTIVITY_LABELS, KCAL_PER_KG_FAT, DayStatus
 
 
@@ -13,23 +14,38 @@ def _mark(ok: bool) -> str:
     return "✅" if ok else "⚠️"
 
 
-def meal_message(name: str, estimate) -> str:
-    t = estimate.totals()
-    lines = [f"🍽 <b>{escape(estimate.meal_name)}</b> — {escape(name)}"]
-    for i in estimate.items:
+def meal_message(person: str, items, unknown: list[str] = ()) -> str:
+    t = foods.total(items)
+    lines = [f"🍽 <b>{escape(foods.meal_name(items))}</b> — {escape(person)}"]
+    for i in items:
         lines.append(
-            f"• {escape(i.name)} ~{_n(i.grams)}g — <b>{_n(i.kcal)} kcal</b> "
+            f"• {escape(i.name)} ({escape(i.qty)}) — <b>{_n(i.kcal)} kcal</b> "
             f"<i>P{_n(i.protein_g)} C{_n(i.carbs_g)} F{_n(i.fat_g)}</i>"
         )
     lines.append(
         f"<b>Meal: {_n(t['kcal'])} kcal</b> · P {_n(t['protein_g'])}g · "
         f"C {_n(t['carbs_g'])}g · F {_n(t['fat_g'])}g"
     )
-    conf = f"Confidence: {estimate.confidence}"
-    if estimate.notes:
-        conf += f" — {escape(estimate.notes)}"
-    lines.append(f"<i>{conf}</i>")
+    if unknown:
+        lines.append(unknown_note(unknown))
     return "\n".join(lines)
+
+
+def unknown_note(unknown: list[str]) -> str:
+    names = ", ".join(f"“{escape(u)}”" for u in unknown)
+    return (
+        f"❓ Not counted: {names}. Reply with e.g. <i>“{escape(unknown[0])} 250kcal”</i>, "
+        f"or save it for next time with /addfood."
+    )
+
+
+def food_line(f) -> str:
+    return (
+        f"<b>{escape(f.key)}</b>: 1 {escape(f.unit)}"
+        + (f" (~{f.serving_g:g}g)" if f.serving_g and not f.unit[0].isdigit() else "")
+        + f" = {_n(f.kcal)} kcal · "
+        f"P{f.protein_g:g} C{f.carbs_g:g} F{f.fat_g:g}"
+    )
 
 
 def day_status_block(profile, s: DayStatus, *, title: str | None = None) -> str:
